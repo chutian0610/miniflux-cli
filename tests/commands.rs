@@ -1,0 +1,312 @@
+mod common;
+
+use clap::Parser;
+use common::{query_values, MockResponse, MockServer};
+use miniflux_cli::cli::{Cli, Command};
+use miniflux_cli::config::Config;
+use miniflux_cli::execute;
+use serde_json::{json, Value};
+
+fn config(base_url: &str) -> Config {
+    Config {
+        base_api_url: format!("{base_url}/v1"),
+        api_token: "secret-token".to_string(),
+    }
+}
+
+fn cli(arguments: &[&str]) -> Cli {
+    let mut all = vec!["miniflux-cli"];
+    all.extend_from_slice(arguments);
+    Cli::try_parse_from(all).expect("valid CLI arguments")
+}
+
+fn entry_json(content: &str) -> Value {
+    json!({
+        "id": 42,
+        "feed_id": 7,
+        "title": "Example article",
+        "author": "Alice",
+        "published_at": "2026-12-01T10:00:00Z",
+        "url": "https://example.org/article",
+        "comments_url": "https://example.org/article#comments",
+        "status": "unread",
+        "starred": false,
+        "reading_time": 4,
+        "content": content,
+        "feed": {"id": 7, "title": "Example Feed", "category": {"id": 2, "title": "News"}}
+    })
+}
+
+#[test]
+fn categories_list_uses_counts_and_projects_the_contract() {
+    let server = MockServer::start(vec![MockResponse::json(
+        200,
+        json!([{"id": 1, "title": "News", "feed_count": 3, "total_unread": 12}]),
+    )]);
+    let parsed = cli(&["categories", "list"]);
+    let result = execute(&config(&server.base_url), &parsed.command, 120).unwrap();
+
+    let request = server.request(0);
+    assert_eq!(request.method, "GET");
+    assert_eq!(request.path, "/v1/categories");
+    assert_eq!(query_values(&request.query)["counts"], "true");
+    assert_eq!(request.auth_token.as_deref(), Some("secret-token"));
+    assert_eq!(
+        result.data,
+        json!([{"id": 1, "title": "News", "feed_count": 3, "total_unread": 12}])
+    );
+}
+
+#[test]
+fn entries_list_sends_defaults_and_truncates_body_text() {
+    let content = "x".repeat(501);
+    let server = MockServer::start(vec![MockResponse::json(
+        200,
+        json!({
+            "total": 41,
+            "entries": [entry_json(&content)]
+        }),
+    )]);
+    let parsed = cli(&["entries", "list"]);
+    let result = execute(&config(&server.base_url), &parsed.command, 120).unwrap();
+
+    let request = server.request(0);
+    let query = query_values(&request.query);
+    assert_eq!(request.path, "/v1/entries");
+    assert_eq!(query["status"], "unread");
+    assert_eq!(query["order"], "published_at");
+    assert_eq!(query["direction"], "desc");
+    assert_eq!(query["limit"], "20");
+    assert_eq!(query["offset"], "0");
+    assert!(!query.contains_key("starred"));
+
+    assert_eq!(
+        result.data["pagination"],
+        json!({
+            "limit": 20,
+            "offset": 0,
+            "total": 41,
+            "has_more": true,
+            "next_offset": 20
+        })
+    );
+    let entry = &result.data["data"][0];
+    assert_eq!(entry["category_id"], 2);
+    assert_eq!(entry["feed_title"], "Example Feed");
+    assert_eq!(entry["body_text"].as_str().unwrap().chars().count(), 500);
+    assert_eq!(entry["body_text_truncated"], true);
+    assert_eq!(entry["needs_browser"], false);
+    assert!(entry.get("content_html").is_none());
+}
+
+#[test]
+fn entries_get_controls_html_presence() {
+    let server = MockServer::start(vec![MockResponse::json(
+        200,
+        entry_json("<p>hello&nbsp;world</p>"),
+    )]);
+    let parsed = cli(&["entries", "get", "42"]);
+    let result = execute(&config(&server.base_url), &parsed.command, 120).unwrap();
+    let entry = &result.data;
+    assert_eq!(entry["body_text"], "hello world");
+    assert_eq!(entry["body_text_truncated"], false);
+    assert_eq!(entry["needs_browser"], true);
+    assert!(entry.get("content_html").is_none());
+
+    let server = MockServer::start(vec![MockResponse::json(200, entry_json("<p>hello</p>"))]);
+    let parsed = cli(&["entries", "get", "42", "--include-html"]);
+    let result = execute(&config(&server.base_url), &parsed.command, 120).unwrap();
+    assert_eq!(result.data["content_html"], "<p>hello</p>");
+}
+
+#[test]
+fn fetch_content_reads_entry_then_fetches_without_saving() {
+    let fetched_body = "a".repeat(120);
+    let server = MockServer::start(vec![
+        MockResponse::json(200, entry_json("<p>saved body</p>")),
+        MockResponse::json(
+            200,
+            json!({"content": format!("<p>{fetched_body}</p>"), "reading_time": 7}),
+        ),
+    ]);
+    let parsed = cli(&["entries", "fetch-content", "42"]);
+    let result = execute(&config(&server.base_url), &parsed.command, 120).unwrap();
+
+    assert_eq!(server.request(0).path, "/v1/entries/42");
+    let fetched_request = server.request(1);
+    assert_eq!(fetched_request.path, "/v1/entries/42/fetch-content");
+    assert_eq!(fetched_request.query, "");
+    assert_eq!(result.data["original_url"], "https://example.org/article");
+    assert_eq!(result.data["body_text"], fetched_body);
+    assert_eq!(result.data["reading_time"], 7);
+    assert_eq!(result.data["needs_browser"], false);
+    assert!(result.data.get("fetched_content_html").is_none());
+}
+
+#[test]
+fn read_sends_one_batch_request_and_returns_exact_ids() {
+    let server = MockServer::start(vec![MockResponse::no_content()]);
+    let parsed = cli(&["entries", "read", "1", "2"]);
+    let result = execute(&config(&server.base_url), &parsed.command, 120).unwrap();
+
+    let request = server.request(0);
+    assert_eq!(request.method, "PUT");
+    assert_eq!(request.path, "/v1/entries");
+    assert_eq!(
+        serde_json::from_str::<Value>(&request.body).unwrap(),
+        json!({"entry_ids": [1, 2], "status": "read"})
+    );
+    assert_eq!(result.data, json!({"ids": [1, 2], "status": "read"}));
+}
+
+#[test]
+fn remaining_mark_commands_send_one_batch_request_each() {
+    let cases = [
+        (
+            ["entries", "unread", "1", "2"],
+            json!({"entry_ids": [1, 2], "status": "unread"}),
+            json!({"ids": [1, 2], "status": "unread"}),
+        ),
+        (
+            ["entries", "save", "3", "4"],
+            json!({"entry_ids": [3, 4], "starred": true}),
+            json!({"ids": [3, 4], "starred": true}),
+        ),
+        (
+            ["entries", "unsave", "5", "6"],
+            json!({"entry_ids": [5, 6], "starred": false}),
+            json!({"ids": [5, 6], "starred": false}),
+        ),
+    ];
+
+    for (arguments, expected_body, expected_output) in cases {
+        let server = MockServer::start(vec![MockResponse::no_content()]);
+        let parsed = cli(&arguments);
+        let result = execute(&config(&server.base_url), &parsed.command, 120).unwrap();
+        let request = server.request(0);
+
+        assert_eq!(request.method, "PUT");
+        assert_eq!(request.path, "/v1/entries");
+        assert_eq!(
+            serde_json::from_str::<Value>(&request.body).unwrap(),
+            expected_body
+        );
+        assert_eq!(result.data, expected_output);
+    }
+}
+
+#[test]
+fn api_unauthorized_maps_to_auth_payload_and_exit_code() {
+    let server = MockServer::start(vec![MockResponse::json(401, json!({"message": "bad key"}))]);
+    let parsed = cli(&["entries", "get", "42"]);
+    let error = execute(&config(&server.base_url), &parsed.command, 120).unwrap_err();
+    let payload = error.payload();
+    assert_eq!(payload.status, Some(401));
+    assert_eq!(payload.message, "Miniflux returned HTTP 401");
+    assert_eq!(error.exit_code(), 3);
+}
+
+#[test]
+fn api_status_errors_preserve_status_and_mapped_kind() {
+    let cases = [
+        (400u16, "invalid_input", 2u32),
+        (422, "invalid_input", 2),
+        (404, "not_found", 4),
+        (500, "api", 4),
+    ];
+
+    for (status, kind, exit_code) in cases {
+        let server = MockServer::start(vec![MockResponse::json(status, json!({}))]);
+        let parsed = cli(&["entries", "get", "42"]);
+        let error = execute(&config(&server.base_url), &parsed.command, 120).unwrap_err();
+        let payload = error.payload();
+
+        assert_eq!(payload.status, Some(status));
+        assert_eq!(serde_json::to_value(payload.kind).unwrap(), json!(kind));
+        assert_eq!(error.exit_code(), exit_code as i32);
+    }
+}
+
+#[test]
+fn binary_outputs_error_json_and_redacts_token() {
+    let server = MockServer::start(vec![MockResponse::json(401, json!({}))]);
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_miniflux-cli"))
+        .args(["entries", "get", "42"])
+        .env("MINIFLUX_BASE_URL", &server.base_url)
+        .env("MINIFLUX_API_TOKEN", "secret-token")
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+
+    assert_eq!(
+        output.status.code(),
+        Some(3),
+        "status={:?}, stdout={stdout}",
+        output.status
+    );
+    let envelope: Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(envelope["data"], Value::Null);
+    assert_eq!(envelope["error"]["kind"], "auth");
+    assert_eq!(envelope["error"]["status"], 401);
+    assert!(!stdout.contains("secret-token"));
+    assert!(!stderr.contains("secret-token"));
+    assert!(stderr.contains("authentication"));
+}
+
+#[test]
+fn binary_redacts_api_token_in_success_output() {
+    let server = MockServer::start(vec![MockResponse::json(
+        200,
+        entry_json("<p>before secret-token after</p>"),
+    )]);
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_miniflux-cli"))
+        .args(["entries", "get", "42", "--include-html"])
+        .env("MINIFLUX_BASE_URL", &server.base_url)
+        .env("MINIFLUX_API_TOKEN", "secret-token")
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8(output.stdout).unwrap();
+
+    assert_eq!(output.status.code(), Some(0));
+    let envelope: Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(
+        envelope["data"]["content_html"],
+        "<p>before [REDACTED] after</p>"
+    );
+    assert!(!stdout.contains("secret-token"));
+}
+
+#[test]
+fn binary_rejects_zero_browser_threshold_as_invalid_input() {
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_miniflux-cli"))
+        .args(["--needs-browser-threshold", "0", "entries", "get", "42"])
+        .env_remove("MINIFLUX_BASE_URL")
+        .env_remove("MINIFLUX_API_TOKEN")
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8(output.stdout).unwrap();
+
+    assert_eq!(
+        output.status.code(),
+        Some(2),
+        "status={:?}, stdout={stdout}",
+        output.status
+    );
+    let envelope: Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(envelope["error"]["kind"], "invalid_input");
+}
+
+#[test]
+fn command_parses_global_threshold_before_subcommand() {
+    let parsed = Cli::try_parse_from([
+        "miniflux-cli",
+        "--needs-browser-threshold",
+        "10",
+        "entries",
+        "list",
+    ])
+    .unwrap();
+    assert_eq!(parsed.needs_browser_threshold, 10);
+    assert!(matches!(parsed.command, Command::Entries { .. }));
+}
