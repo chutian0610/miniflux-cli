@@ -1,0 +1,163 @@
+src/error.rs
+  s_66b5ce5dc5d93a::t_be75974a579bb5 1-24,29,39-45,59-60,63-69,71-81,83-102,107-139
+  s_66b5ce5dc5d93a::t_f3a6623fe2e321 30-38
+  s_66b5ce5dc5d93a::t_46557b9a857591 25-28,46-50,58,61-62,70,82,103-106
+  s_66b5ce5dc5d93a::t_cbdd06291c8b8e 51-57
+src/api.rs
+  s_66b5ce5dc5d93a::t_a445ee39d4f63f 90,98,101,104,107,109
+  s_66b5ce5dc5d93a::t_2c5f3db530e057 1-2,4,7-13,25-51,53-88,92-93,96,99,102,105,108,110-124,127-142,153-154
+  s_66b5ce5dc5d93a::t_604f98bac4042b 5-6,52,126,144-147,149-152
+  s_66b5ce5dc5d93a::t_a30dd53c173915 3
+  s_66b5ce5dc5d93a::t_a1713156af49fd 14-24,91,94-95,97,100,103,106
+  s_66b5ce5dc5d93a::t_98c77675e89b8c 125,143,148
+  s_66b5ce5dc5d93a::t_0e9c2a4ab1a261 89
+.github/workflows/ci.yml
+  s_66b5ce5dc5d93a::t_e58ff68c2581e9 1-18
+src/models.rs
+  s_66b5ce5dc5d93a::t_2c5f3db530e057 3
+  s_66b5ce5dc5d93a::t_b3fc3ca316f416 1-2,4-65
+tests/commands.rs
+  s_66b5ce5dc5d93a::t_afdd00317e6101 1-2,5-7,9-22,24-50,52,55-66,68-74,76-82,93-115,117-123,125-128,130-134,136,138-139,141-153,155-162,199,201-206,228-231,233-241,248-257,281-289,296-312
+  s_66b5ce5dc5d93a::t_29f4193007e99e 246,294
+  s_66b5ce5dc5d93a::t_60748aa37874ea 3-4,8,53,83-92,116
+  s_66b5ce5dc5d93a::t_d1e00f99c71c91 258-272,277-280
+  s_66b5ce5dc5d93a::t_1b76b62de6dc3f 293
+  s_66b5ce5dc5d93a::t_845e0af87a2b6f 245
+  s_66b5ce5dc5d93a::t_14f4b57d858e9c 163-175,179-189,194-198,207-224,226-227
+  s_66b5ce5dc5d93a::t_c7f3560940b00f 23,67,232
+  s_66b5ce5dc5d93a::t_426cde6ca93bfa 273-276
+  s_66b5ce5dc5d93a::t_ff1292cbab41d2 54
+  s_66b5ce5dc5d93a::t_78ab65df006ea8 51,75,135,137,154,200,242-244,247,290-292,295
+  s_66b5ce5dc5d93a::t_2c8023acf86cee 124,129,140
+  s_66b5ce5dc5d93a::t_dcf977c5a70355 176-178
+  s_66b5ce5dc5d93a::t_f3a6623fe2e321 190-193
+  s_66b5ce5dc5d93a::t_354583e3961d53 225
+tests/common/mod.rs
+  s_66b5ce5dc5d93a::t_afdd00317e6101 1,3-14,16-17,19-51,53-95,99-166
+  s_66b5ce5dc5d93a::t_60748aa37874ea 96-98
+  s_66b5ce5dc5d93a::t_c7f3560940b00f 15,18,52
+  s_66b5ce5dc5d93a::t_fc8e7c4f9137e7 2
+README.md
+  s_66b5ce5dc5d93a::t_e58ff68c2581e9 1-52
+src/main.rs
+  s_66b5ce5dc5d93a::t_ad17dea404ded2 13
+  s_66b5ce5dc5d93a::t_d1e00f99c71c91 17-20
+  s_66b5ce5dc5d93a::t_4a1e3cf42049df 39-42
+  s_66b5ce5dc5d93a::t_fc8e7c4f9137e7 46
+  s_66b5ce5dc5d93a::t_2c5f3db530e057 1-5,7-12,14-16,21-24,30-38,43-45,50-54,56-68
+  s_66b5ce5dc5d93a::t_ff1292cbab41d2 6,25-29,47-49,55
+src/config.rs
+  s_66b5ce5dc5d93a::t_604f98bac4042b 11-12,14-15,48-49
+  s_66b5ce5dc5d93a::t_b3fc3ca316f416 1-10,13,16-47,50-79
+src/security.rs
+  s_66b5ce5dc5d93a::t_60748aa37874ea 15-17
+  s_66b5ce5dc5d93a::t_ff1292cbab41d2 1-14,18-42
+Cargo.toml
+  s_66b5ce5dc5d93a::t_604f98bac4042b 13
+  s_66b5ce5dc5d93a::t_be75974a579bb5 1-12,14-17
+src/text.rs
+  s_66b5ce5dc5d93a::t_3b9ded6c5c7408 6
+  s_66b5ce5dc5d93a::t_1041e929e06beb 45,50
+  s_66b5ce5dc5d93a::t_604f98bac4042b 1-5,37-38
+  s_66b5ce5dc5d93a::t_22a5b65c142f17 9
+  s_66b5ce5dc5d93a::t_4a1e3cf42049df 44,46-48
+  s_66b5ce5dc5d93a::t_be75974a579bb5 7-8,10-36,39-43,49,51-62
+.gitignore
+  s_66b5ce5dc5d93a::t_24ee6e4962ef0b 1
+src/lib.rs
+  s_66b5ce5dc5d93a::t_d18bf17b4b61c2 64
+  s_66b5ce5dc5d93a::t_ff1292cbab41d2 6
+  s_66b5ce5dc5d93a::t_4a1e3cf42049df 81-84
+  s_66b5ce5dc5d93a::t_d1e00f99c71c91 160
+  s_66b5ce5dc5d93a::t_a1713156af49fd 9,39-47,216
+  s_66b5ce5dc5d93a::t_440856d3040f31 169,207
+  s_66b5ce5dc5d93a::t_aee0e17ad20456 12,17,28
+  s_66b5ce5dc5d93a::t_2c5f3db530e057 1-5,7-8,10,13-16,18-27,29-38,49-52,54-57,65-67,69-72,74-80,85-86,88-90,121-126,128-148,153-159,161-166,172-174,176-193,197-206,208-211,213-215,217-218
+  s_66b5ce5dc5d93a::t_3d60081c2b6a9f 127
+  s_66b5ce5dc5d93a::t_9da8cefece6364 73,149,167,170-171,194-195
+  s_66b5ce5dc5d93a::t_483fcb98aac112 48,53,60,62-63,68,87,91-120
+  s_66b5ce5dc5d93a::t_a30dd53c173915 168,212
+  s_66b5ce5dc5d93a::t_01b189e70c8703 11,58-59,61,150,175,196
+  s_66b5ce5dc5d93a::t_f0e35ee95389c3 151-152
+src/cli.rs
+  s_66b5ce5dc5d93a::t_604f98bac4042b 2,5-9,172-174,176-178
+  s_66b5ce5dc5d93a::t_98c77675e89b8c 182-217
+  s_66b5ce5dc5d93a::t_2c5f3db530e057 169,171,175
+  s_66b5ce5dc5d93a::t_b3fc3ca316f416 1,3-4,10-168,170,179-181,218
+Cargo.lock
+  s_66b5ce5dc5d93a::t_0b82b265530fe0 1-1889
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "7c69ca8aff6e0b01f3e165c278d01beed9d9b32f",
+  "prompts": {},
+  "sessions": {
+    "s_66b5ce5dc5d93a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29da6-34a4-7652-9a8c-24d68d00474d",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "chumin.ct <chumin.ct@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_01b189e70c8703": 2,
+    "t_022395aac2136d": 2,
+    "t_0e9c2a4ab1a261": 2,
+    "t_1041e929e06beb": 2,
+    "t_14f4b57d858e9c": 2,
+    "t_1b76b62de6dc3f": 2,
+    "t_22a5b65c142f17": 2,
+    "t_24ee6e4962ef0b": 2,
+    "t_29f4193007e99e": 2,
+    "t_2c5f3db530e057": 2,
+    "t_2c8023acf86cee": 2,
+    "t_354583e3961d53": 2,
+    "t_3b9ded6c5c7408": 2,
+    "t_3d60081c2b6a9f": 2,
+    "t_426cde6ca93bfa": 2,
+    "t_42f1346a8fae17": 2,
+    "t_440856d3040f31": 2,
+    "t_451a65cc488284": 2,
+    "t_46557b9a857591": 2,
+    "t_483fcb98aac112": 2,
+    "t_4a1e3cf42049df": 2,
+    "t_57c18ae5a0c813": 2,
+    "t_5cc9723b85dc4e": 2,
+    "t_604f98bac4042b": 2,
+    "t_60748aa37874ea": 2,
+    "t_6efa43fe680f70": 2,
+    "t_78ab65df006ea8": 2,
+    "t_845e0af87a2b6f": 2,
+    "t_84966f0a4dcb95": 2,
+    "t_98c77675e89b8c": 2,
+    "t_9da8cefece6364": 2,
+    "t_a04cf471b0e355": 2,
+    "t_a1713156af49fd": 2,
+    "t_a30dd53c173915": 2,
+    "t_a445ee39d4f63f": 2,
+    "t_ad17dea404ded2": 2,
+    "t_aee0e17ad20456": 2,
+    "t_afdd00317e6101": 2,
+    "t_b3fc3ca316f416": 2,
+    "t_be75974a579bb5": 2,
+    "t_c370fbcf6dd8aa": 2,
+    "t_c4d0886a7eac59": 2,
+    "t_c66c29ae2372fd": 2,
+    "t_c7f3560940b00f": 2,
+    "t_cbdd06291c8b8e": 2,
+    "t_cfd9c8ad666770": 2,
+    "t_d18bf17b4b61c2": 2,
+    "t_d1e00f99c71c91": 2,
+    "t_dcf977c5a70355": 2,
+    "t_e0e7c74bf0c57a": 2,
+    "t_e364a98d7d767b": 2,
+    "t_e58ff68c2581e9": 2,
+    "t_f0e35ee95389c3": 2,
+    "t_f3a6623fe2e321": 2,
+    "t_fc8e7c4f9137e7": 2,
+    "t_ff1292cbab41d2": 2
+  }
+}
