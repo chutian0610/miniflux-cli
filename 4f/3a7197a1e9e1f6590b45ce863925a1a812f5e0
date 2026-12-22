@@ -1,0 +1,28 @@
+docs/agents/issue-tracker.md
+  s_7b9faa19740aab::t_f0a5862e926801 1-50
+docs/agents/triage-labels.md
+  s_7b9faa19740aab::t_f0a5862e926801 1-15
+AGENTS.md
+  s_7b9faa19740aab::t_f0a5862e926801 1-15
+docs/agents/domain.md
+  s_7b9faa19740aab::t_f0a5862e926801 1-51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "4f3a7197a1e9e1f6590b45ce863925a1a812f5e0",
+  "prompts": {},
+  "sessions": {
+    "s_7b9faa19740aab": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29bd6-17ec-7013-81bd-3233a160567f",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "chumin.ct <chumin.ct@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_f0a5862e926801": 6
+  }
+}
