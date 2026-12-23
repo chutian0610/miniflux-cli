@@ -21,8 +21,6 @@ pub enum ProjectionRequest<'a> {
     },
     /// Fetched Original URL content paired with its saved Entry.
     Fetched {
-        /// Entry returned by Miniflux.
-        entry: &'a MinifluxEntry,
         /// Original URL content fetched for this request only.
         content: &'a MinifluxFetchedContent,
         /// Whether to include fetched content as HTML.
@@ -73,7 +71,6 @@ pub fn project(
             ))
         }
         ProjectionRequest::Fetched {
-            entry: _,
             content,
             include_html,
         } => {
@@ -144,14 +141,12 @@ mod tests {
 
     #[test]
     fn fetched_projection_uses_fetched_html() {
-        let entry = MinifluxEntry::default();
         let fetched = MinifluxFetchedContent {
             content: "<p>b</p>".to_string(),
             reading_time: 1,
         };
         let projected = project(
             ProjectionRequest::Fetched {
-                entry: &entry,
                 content: &fetched,
                 include_html: false,
             },

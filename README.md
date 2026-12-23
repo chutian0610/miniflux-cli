@@ -132,7 +132,7 @@ miniflux-cli auth login \
 miniflux-cli auth logout [--config PATH]
 ```
 
-`auth --help` points to `auth login --help`, which contains the base URL and credential options. Login output includes `imported`; created keys return populated `api_key_id`, `description`, and `created_at`, while imported keys return those fields as `null`. Logout reports `api_key_id` as `null` and `revoked` as `false` for imported keys.
+`auth --help` points to `auth login --help`, which contains the base URL and credential options. Login output includes `imported`; created keys return populated `api_key_id`, `description`, and `created_at`, while imported keys return `api_key_id` as `null` and description and timestamp as empty strings. Logout reports `api_key_id` as `null` and `revoked` as `false` for imported keys.
 
 ### Categories
 

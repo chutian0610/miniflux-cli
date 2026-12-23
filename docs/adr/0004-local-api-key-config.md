@@ -4,4 +4,4 @@ The config contains a version, base URL, API token, and optional API-key ID. A c
 
 This makes repeated local use practical without exporting a token, but it introduces a local bearer-credential file. The CLI mitigates accidental disclosure with an atomic write and Unix mode `0600`; operators must still protect the file or choose an explicit alternate path. Replacing a config with `--force` deliberately does not revoke the previous key.
 
-Login output includes an explicit `imported` flag, so callers do not infer the flow from null metadata. Created keys expose their API-key ID, description, and creation timestamp; imported keys expose those three fields as `null`.
+Login output includes an explicit `imported` flag, so callers do not infer the flow from null metadata. Created keys expose their API-key ID, description, and creation timestamp; imported keys expose the ID as `null` and description and timestamp as empty strings, preserving the pre-v0.2.0 JSON shapes for those fields.

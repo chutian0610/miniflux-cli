@@ -273,7 +273,6 @@ fn fetch_content(
     let fetched = client.fetched_content(entry_id)?;
     let projected = crate::projection::project(
         ProjectionRequest::Fetched {
-            entry: &entry,
             content: &fetched,
             include_html,
         },

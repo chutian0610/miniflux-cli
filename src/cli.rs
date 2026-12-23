@@ -265,15 +265,15 @@ pub struct LoginOutput {
     pub config_path: String,
     /// Miniflux API-key ID; `null` for imported keys.
     pub api_key_id: Option<i64>,
-    /// Description stored with a created API key; `null` for imported keys.
-    pub description: Option<String>,
+    /// Description stored with a created API key; empty for imported keys.
+    pub description: String,
     /// Whether login imported an existing key rather than creating one.
     ///
     /// Retained as an explicit result flag so callers do not infer it from
     /// null metadata, which could conflict with future Miniflux fields.
     pub imported: bool,
-    /// Miniflux-provided creation timestamp; `null` for imported keys.
-    pub created_at: Option<String>,
+    /// Miniflux-provided creation timestamp; empty for imported keys.
+    pub created_at: String,
 }
 
 /// Result payload for a successful logout.

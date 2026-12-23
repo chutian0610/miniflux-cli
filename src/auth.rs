@@ -184,8 +184,8 @@ impl LoginCredential {
         LoginOutput {
             config_path,
             api_key_id: self.api_key_id,
-            description: self.description.clone(),
-            created_at: self.created_at.clone(),
+            description: self.description.clone().unwrap_or_default(),
+            created_at: self.created_at.clone().unwrap_or_default(),
             imported: self.imported,
         }
     }

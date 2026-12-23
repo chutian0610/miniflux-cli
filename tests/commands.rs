@@ -563,8 +563,8 @@ fn auth_login_imports_existing_api_key_and_verifies_it() {
             "data": {
                 "config_path": config_path.display().to_string(),
                 "api_key_id": Value::Null,
-                "description": Value::Null,
-                "created_at": Value::Null,
+                "description": "",
+                "created_at": "",
                 "imported": true
             }
         })
@@ -645,6 +645,8 @@ fn auth_login_rejects_import_combinations_and_invalid_keys() {
     assert_eq!(value["error"]["kind"], "auth");
     assert_eq!(value["error"]["status"], 401);
     assert!(!stdout.contains(TEST_API_TOKEN));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!stderr.contains(TEST_API_TOKEN));
     assert!(!config_path.exists());
 }
 

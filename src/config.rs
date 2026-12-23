@@ -4,6 +4,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use serde::de::{Error as _, IgnoredAny, MapAccess, Visitor};
 use serde::{Deserialize, Serialize};
 
 use crate::error::AppError;
@@ -33,7 +34,7 @@ impl Config {
 }
 
 /// Versioned API-key state persisted outside the process.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct StoredConfig {
     /// Local configuration schema version.
     pub version: u8,
@@ -44,8 +45,98 @@ pub struct StoredConfig {
     /// Miniflux API-key ID used for logout revocation, when known.
     ///
     /// `None` means an imported key whose remote ID is unknown.
-    #[serde(default)]
     pub api_key_id: Option<i64>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ApiKeyIdValue {
+    Null,
+    Id(i64),
+}
+
+struct StoredConfigInput {
+    version: u8,
+    base_url: String,
+    api_token: String,
+    api_key_id: ApiKeyIdValue,
+}
+
+struct StoredConfigInputVisitor;
+
+impl<'de> Visitor<'de> for StoredConfigInputVisitor {
+    type Value = StoredConfigInput;
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+        formatter.write_str("a versioned local config object")
+    }
+
+    fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+    where
+        A: MapAccess<'de>,
+    {
+        let mut version = None;
+        let mut base_url = None;
+        let mut api_token = None;
+        let mut api_key_id = None;
+        while let Some(field) = map.next_key::<String>()? {
+            match field.as_str() {
+                "version" => {
+                    version = Some(map.next_value::<u8>()?);
+                }
+                "base_url" => {
+                    base_url = Some(map.next_value::<String>()?);
+                }
+                "api_token" => {
+                    api_token = Some(map.next_value::<String>()?);
+                }
+                "api_key_id" => {
+                    api_key_id = Some(map.next_value::<ApiKeyIdValue>()?);
+                }
+                _ => {
+                    map.next_value::<IgnoredAny>()?;
+                }
+            }
+        }
+        Ok(StoredConfigInput {
+            version: version.ok_or_else(|| A::Error::missing_field("version"))?,
+            base_url: base_url.ok_or_else(|| A::Error::missing_field("base_url"))?,
+            api_token: api_token.ok_or_else(|| A::Error::missing_field("api_token"))?,
+            api_key_id: api_key_id.ok_or_else(|| A::Error::missing_field("api_key_id"))?,
+        })
+    }
+}
+
+impl<'de> Deserialize<'de> for StoredConfigInput {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_map(StoredConfigInputVisitor)
+    }
+}
+
+impl<'de> Deserialize<'de> for StoredConfig {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let input = StoredConfigInput::deserialize(deserializer)?;
+        let api_key_id = match input.api_key_id {
+            ApiKeyIdValue::Null | ApiKeyIdValue::Id(0) => None,
+            ApiKeyIdValue::Id(api_key_id) => Some(api_key_id),
+        };
+        let config = Self {
+            version: input.version,
+            base_url: input.base_url,
+            api_token: input.api_token,
+            api_key_id,
+        };
+        config
+            .validate()
+            .map_err(|error| D::Error::custom(error.payload().message))?;
+        Ok(config)
+    }
 }
 
 impl Config {
@@ -157,13 +248,9 @@ impl StoredConfig {
     }
 
     fn decode(contents: Vec<u8>) -> Result<Option<Self>, AppError> {
-        let mut config: Self = serde_json::from_slice(&contents).map_err(|_| {
+        let config: Self = serde_json::from_slice(&contents).map_err(|_| {
             AppError::Config("local config is not valid miniflux-cli JSON".to_string())
         })?;
-        if config.api_key_id == Some(0) {
-            config.api_key_id = None;
-        }
-        config.validate()?;
         Ok(Some(config))
     }
 
@@ -367,5 +454,16 @@ mod tests {
         .unwrap();
         let config = StoredConfig::decode(contents).unwrap().unwrap();
         assert_eq!(config.api_key_id, None);
+    }
+
+    #[test]
+    fn requires_an_api_key_id_field() {
+        let contents = serde_json::to_vec(&serde_json::json!({
+            "version": 1,
+            "base_url": "https://miniflux.example.org",
+            "api_token": "stored-api-token"
+        }))
+        .unwrap();
+        assert!(StoredConfig::decode(contents).is_err());
     }
 }
