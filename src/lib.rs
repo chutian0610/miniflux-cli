@@ -20,12 +20,14 @@ pub fn execute(
     config: &Config,
     command: &Command,
     needs_browser_threshold: usize,
-) -> Result<SuccessEnvelope<serde_json::Value>, AppError> {
+) -> Result<serde_json::Value, AppError> {
     let client = Client::new(config)?;
     let data = match command {
         Command::Categories {
             command: CategoriesCommand::List,
-        } => json_value(categories(&client)?)?,
+        } => json_value(SuccessEnvelope {
+            data: json_value(categories(&client)?)?,
+        })?,
         Command::Entries { command } => match command {
             EntriesCommand::List {
                 category_id,
@@ -57,20 +59,24 @@ pub fn execute(
                 include_html,
             } => {
                 let entry = client.entry(*entry_id)?;
-                json_value(entry_output(
-                    &entry,
-                    EntryProjection::full(needs_browser_threshold, *include_html),
-                )?)?
+                json_value(SuccessEnvelope {
+                    data: json_value(entry_output(
+                        &entry,
+                        EntryProjection::full(needs_browser_threshold, *include_html),
+                    )?)?,
+                })?
             }
             EntriesCommand::FetchContent {
                 entry_id,
                 include_html,
-            } => json_value(fetch_content(
-                &client,
-                *entry_id,
-                needs_browser_threshold,
-                *include_html,
-            )?)?,
+            } => json_value(SuccessEnvelope {
+                data: json_value(fetch_content(
+                    &client,
+                    *entry_id,
+                    needs_browser_threshold,
+                    *include_html,
+                )?)?,
+            })?,
             EntriesCommand::Read { .. }
             | EntriesCommand::Unread { .. }
             | EntriesCommand::Save { .. }
@@ -84,11 +90,13 @@ pub fn execute(
                     });
                 }
                 client.mark_entries(&entry_ids, operation)?;
-                json_value(operation.output(&entry_ids))?
+                json_value(SuccessEnvelope {
+                    data: operation.output(&entry_ids),
+                })?
             }
         },
     };
-    Ok(SuccessEnvelope { data })
+    Ok(data)
 }
 
 fn json_value<T: serde::Serialize>(value: T) -> Result<serde_json::Value, AppError> {

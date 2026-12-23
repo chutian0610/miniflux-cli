@@ -52,8 +52,8 @@ fn categories_list_uses_counts_and_projects_the_contract() {
     assert_eq!(query_values(&request.query)["counts"], "true");
     assert_eq!(request.auth_token.as_deref(), Some("secret-token"));
     assert_eq!(
-        result.data,
-        json!([{"id": 1, "title": "News", "feed_count": 3, "total_unread": 12}])
+        result,
+        json!({"data": [{"id": 1, "title": "News", "feed_count": 3, "total_unread": 12}]})
     );
 }
 
@@ -81,7 +81,7 @@ fn entries_list_sends_defaults_and_truncates_body_text() {
     assert!(!query.contains_key("starred"));
 
     assert_eq!(
-        result.data["pagination"],
+        result["pagination"],
         json!({
             "limit": 20,
             "offset": 0,
@@ -90,7 +90,7 @@ fn entries_list_sends_defaults_and_truncates_body_text() {
             "next_offset": 20
         })
     );
-    let entry = &result.data["data"][0];
+    let entry = &result["data"][0];
     assert_eq!(entry["category_id"], 2);
     assert_eq!(entry["feed_title"], "Example Feed");
     assert_eq!(entry["body_text"].as_str().unwrap().chars().count(), 500);
@@ -107,7 +107,7 @@ fn entries_get_controls_html_presence() {
     )]);
     let parsed = cli(&["entries", "get", "42"]);
     let result = execute(&config(&server.base_url), &parsed.command, 120).unwrap();
-    let entry = &result.data;
+    let entry = &result["data"];
     assert_eq!(entry["body_text"], "hello world");
     assert_eq!(entry["body_text_truncated"], false);
     assert_eq!(entry["needs_browser"], true);
@@ -116,7 +116,7 @@ fn entries_get_controls_html_presence() {
     let server = MockServer::start(vec![MockResponse::json(200, entry_json("<p>hello</p>"))]);
     let parsed = cli(&["entries", "get", "42", "--include-html"]);
     let result = execute(&config(&server.base_url), &parsed.command, 120).unwrap();
-    assert_eq!(result.data["content_html"], "<p>hello</p>");
+    assert_eq!(result["data"]["content_html"], "<p>hello</p>");
 }
 
 #[test]
@@ -136,11 +136,14 @@ fn fetch_content_reads_entry_then_fetches_without_saving() {
     let fetched_request = server.request(1);
     assert_eq!(fetched_request.path, "/v1/entries/42/fetch-content");
     assert_eq!(fetched_request.query, "");
-    assert_eq!(result.data["original_url"], "https://example.org/article");
-    assert_eq!(result.data["body_text"], fetched_body);
-    assert_eq!(result.data["reading_time"], 7);
-    assert_eq!(result.data["needs_browser"], false);
-    assert!(result.data.get("fetched_content_html").is_none());
+    assert_eq!(
+        result["data"]["original_url"],
+        "https://example.org/article"
+    );
+    assert_eq!(result["data"]["body_text"], fetched_body);
+    assert_eq!(result["data"]["reading_time"], 7);
+    assert_eq!(result["data"]["needs_browser"], false);
+    assert!(result["data"].get("fetched_content_html").is_none());
 }
 
 #[test]
@@ -156,7 +159,7 @@ fn read_sends_one_batch_request_and_returns_exact_ids() {
         serde_json::from_str::<Value>(&request.body).unwrap(),
         json!({"entry_ids": [1, 2], "status": "read"})
     );
-    assert_eq!(result.data, json!({"ids": [1, 2], "status": "read"}));
+    assert_eq!(result, json!({"data": {"ids": [1, 2], "status": "read"}}));
 }
 
 #[test]
@@ -191,7 +194,7 @@ fn remaining_mark_commands_send_one_batch_request_each() {
             serde_json::from_str::<Value>(&request.body).unwrap(),
             expected_body
         );
-        assert_eq!(result.data, expected_output);
+        assert_eq!(result, json!({"data": expected_output}));
     }
 }
 
@@ -275,6 +278,36 @@ fn binary_redacts_api_token_in_success_output() {
         "<p>before [REDACTED] after</p>"
     );
     assert!(!stdout.contains("secret-token"));
+}
+
+#[test]
+fn binary_entries_list_prints_the_top_level_list_envelope() {
+    let server = MockServer::start(vec![MockResponse::json(
+        200,
+        json!({"total": 0, "entries": []}),
+    )]);
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_miniflux-cli"))
+        .args(["entries", "list"])
+        .env("MINIFLUX_BASE_URL", &server.base_url)
+        .env("MINIFLUX_API_TOKEN", "secret-token")
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8(output.stdout).unwrap();
+
+    assert_eq!(output.status.code(), Some(0));
+    let envelope: Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(
+        envelope,
+        json!({
+            "data": [],
+            "pagination": {
+                "limit": 20,
+                "offset": 0,
+                "total": 0,
+                "has_more": false
+            }
+        })
+    );
 }
 
 #[test]
