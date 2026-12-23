@@ -4,6 +4,7 @@ use clap::Parser;
 use common::{query_values, MockResponse, MockServer};
 use miniflux_cli::cli::{Cli, Command};
 use miniflux_cli::config::Config;
+use miniflux_cli::config::StoredConfig;
 use miniflux_cli::execute;
 use serde_json::{json, Value};
 
@@ -37,6 +38,12 @@ fn entry_json(content: &str) -> Value {
     })
 }
 
+const TEST_API_TOKEN: &str = "api-token-for-test";
+const TEST_EXISTING_API_TOKEN: &str = "existing-token";
+const TEST_BASIC_AUTHORIZATION: &str = "Basic YWxpY2U6cGFzc3dvcmQ=";
+const TEST_SAVED_API_TOKEN: &str = "logout-token";
+const TEST_STORED_API_TOKEN: &str = "stored-token";
+
 fn binary(arguments: &[&str], server: &MockServer) -> (std::process::Output, Value) {
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_miniflux-cli"))
         .args(arguments)
@@ -47,6 +54,34 @@ fn binary(arguments: &[&str], server: &MockServer) -> (std::process::Output, Val
     let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
     let value: Value = serde_json::from_str(&stdout).expect("valid JSON stdout");
     (output, value)
+}
+
+fn run_with_stdin(arguments: &[&str], stdin: Option<&str>) -> std::process::Output {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_miniflux-cli"))
+        .args(arguments)
+        .env_remove("MINIFLUX_BASE_URL")
+        .env_remove("MINIFLUX_API_TOKEN")
+        .stdin(if stdin.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn compiled CLI");
+    if let Some(input) = stdin {
+        child
+            .stdin
+            .as_mut()
+            .expect("piped stdin")
+            .write_all(input.as_bytes())
+            .expect("write command stdin");
+    }
+    child.wait_with_output().expect("run compiled CLI")
 }
 
 #[test]
@@ -418,6 +453,287 @@ fn binary_success_commands_print_the_process_contract() {
         );
         assert_eq!(value, expected, "{name} stdout contract");
     }
+}
+
+#[test]
+fn auth_login_uses_basic_auth_and_saves_a_private_config() {
+    let directory = tempfile::tempdir().unwrap();
+    let config_path = directory.path().join("nested").join("config.json");
+    let server = MockServer::start(vec![MockResponse::json(
+        200,
+        json!({
+            "id": 7,
+            "user_id": 1,
+            "token": TEST_API_TOKEN,
+            "description": "CLI key",
+            "created_at": "2026-12-23T10:00:00Z"
+        }),
+    )]);
+    let arguments = [
+        "auth",
+        "login",
+        "--base-url",
+        &server.base_url,
+        "--username",
+        "alice",
+        "--password-stdin",
+        "--description",
+        "CLI key",
+        "--config",
+        config_path.to_str().unwrap(),
+    ];
+    let output = run_with_stdin(&arguments, Some("password\n"));
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let value: Value = serde_json::from_str(&stdout).expect("valid JSON stdout");
+
+    assert_eq!(output.status.code(), Some(0), "stdout={stdout}");
+    assert!(
+        stderr.is_empty(),
+        "login wrote diagnostics on success: {stderr}"
+    );
+    assert_eq!(
+        value,
+        json!({
+            "data": {
+                "config_path": config_path.display().to_string(),
+                "api_key_id": 7,
+                "description": "CLI key",
+                "created_at": "2026-12-23T10:00:00Z"
+            }
+        })
+    );
+    assert!(!stdout.contains(TEST_API_TOKEN));
+    assert!(!stderr.contains("password"));
+
+    let request = server.request(0);
+    assert_eq!(request.method, "POST");
+    assert_eq!(request.path, "/v1/api-keys");
+    assert_eq!(request.auth_token, None);
+    assert_eq!(
+        request.authorization.as_deref(),
+        Some(TEST_BASIC_AUTHORIZATION)
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(&request.body).unwrap(),
+        json!({"description": "CLI key"})
+    );
+
+    let contents = std::fs::read_to_string(&config_path).unwrap();
+    let stored: Value = serde_json::from_str(&contents).unwrap();
+    assert_eq!(stored["version"], 1);
+    assert_eq!(stored["api_key_id"], 7);
+    assert_eq!(stored["api_token"], TEST_API_TOKEN);
+    assert!(stored["base_url"]
+        .as_str()
+        .unwrap()
+        .starts_with(&server.base_url));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = config_path.metadata().unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
+}
+
+#[test]
+fn auth_login_rejects_existing_config_without_force() {
+    let directory = tempfile::tempdir().unwrap();
+    let config_path = directory.path().join("config.json");
+    StoredConfig {
+        version: 1,
+        base_url: "https://miniflux.example.org".to_string(),
+        api_token: TEST_EXISTING_API_TOKEN.to_string(),
+        api_key_id: 1,
+    }
+    .write(Some(&config_path))
+    .unwrap();
+    let server = MockServer::start(Vec::new());
+    let arguments = [
+        "auth",
+        "login",
+        "--base-url",
+        &server.base_url,
+        "--username",
+        "alice",
+        "--password-stdin",
+        "--config",
+        config_path.to_str().unwrap(),
+    ];
+    let output = run_with_stdin(&arguments, Some("password\n"));
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let value: Value = serde_json::from_str(&stdout).unwrap();
+
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(value["error"]["kind"], "invalid_input");
+    assert!(value["error"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("pass --force"));
+    assert!(!stdout.contains(TEST_EXISTING_API_TOKEN));
+    assert!(std::fs::read_to_string(&config_path)
+        .unwrap()
+        .contains(TEST_EXISTING_API_TOKEN));
+}
+
+#[test]
+fn auth_login_maps_duplicate_description_to_invalid_input() {
+    let directory = tempfile::tempdir().unwrap();
+    let config_path = directory.path().join("config.json");
+    let server = MockServer::start(vec![MockResponse::json(400, json!({}))]);
+    let arguments = [
+        "auth",
+        "login",
+        "--base-url",
+        &server.base_url,
+        "--username",
+        "alice",
+        "--password-stdin",
+        "--description",
+        "CLI key",
+        "--config",
+        config_path.to_str().unwrap(),
+    ];
+    let output = run_with_stdin(&arguments, Some("password\n"));
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let value: Value = serde_json::from_str(&stdout).unwrap();
+
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(value["error"]["kind"], "invalid_input");
+    assert_eq!(value["error"]["status"], 400);
+    assert!(!config_path.exists());
+}
+
+#[test]
+fn auth_logout_revokes_the_saved_key_and_removes_config() {
+    let directory = tempfile::tempdir().unwrap();
+    let config_path = directory.path().join("config.json");
+    let server = MockServer::start(vec![MockResponse::no_content()]);
+    StoredConfig {
+        version: 1,
+        base_url: server.base_url.clone(),
+        api_token: TEST_SAVED_API_TOKEN.to_string(),
+        api_key_id: 8,
+    }
+    .write(Some(&config_path))
+    .unwrap();
+    let output = run_with_stdin(
+        &["auth", "logout", "--config", config_path.to_str().unwrap()],
+        None,
+    );
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let value: Value = serde_json::from_str(&stdout).unwrap();
+
+    assert_eq!(output.status.code(), Some(0), "stdout={stdout}");
+    assert_eq!(
+        value,
+        json!({
+            "data": {
+                "config_path": config_path.display().to_string(),
+                "api_key_id": 8,
+                "revoked": true
+            }
+        })
+    );
+    let request = server.request(0);
+    assert_eq!(request.method, "DELETE");
+    assert_eq!(request.path, "/v1/api-keys/8");
+    assert_eq!(request.auth_token.as_deref(), Some(TEST_SAVED_API_TOKEN));
+    assert_eq!(request.authorization, None);
+    assert!(!config_path.exists());
+}
+
+#[test]
+fn auth_logout_succeeds_when_the_remote_key_is_already_revoked() {
+    let directory = tempfile::tempdir().unwrap();
+    let config_path = directory.path().join("config.json");
+    let server = MockServer::start(vec![MockResponse::json(404, json!({}))]);
+    StoredConfig {
+        version: 1,
+        base_url: server.base_url.clone(),
+        api_token: TEST_SAVED_API_TOKEN.to_string(),
+        api_key_id: 8,
+    }
+    .write(Some(&config_path))
+    .unwrap();
+    let output = run_with_stdin(
+        &["auth", "logout", "--config", config_path.to_str().unwrap()],
+        None,
+    );
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let value: Value = serde_json::from_str(&stdout).unwrap();
+
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(value["data"]["revoked"], false);
+    assert!(!config_path.exists());
+}
+
+#[test]
+fn local_config_supplies_missing_environment_and_env_overrides_each_field() {
+    let directory = tempfile::tempdir().unwrap();
+    let config_root = if cfg!(target_os = "macos") {
+        directory.path().join("Library").join("Application Support")
+    } else if cfg!(windows) {
+        directory.path().join("AppData").join("Roaming")
+    } else {
+        directory.path().join(".config")
+    };
+    let config_directory = config_root.join("miniflux-cli");
+    std::fs::create_dir_all(&config_directory).unwrap();
+    let config_path = config_directory.join("config.json");
+    let server = MockServer::start(vec![MockResponse::json(
+        200,
+        json!([{"id": 1, "title": "News", "feed_count": 0, "total_unread": 0}]),
+    )]);
+    StoredConfig {
+        version: 1,
+        base_url: server.base_url.clone(),
+        api_token: TEST_STORED_API_TOKEN.to_string(),
+        api_key_id: 1,
+    }
+    .write(Some(&config_path))
+    .unwrap();
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_miniflux-cli"))
+        .args(["categories", "list"])
+        .env("HOME", directory.path())
+        .env("USERPROFILE", directory.path())
+        .env_remove("XDG_CONFIG_HOME")
+        .env_remove("MINIFLUX_BASE_URL")
+        .env_remove("MINIFLUX_API_TOKEN")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(
+        server.request(0).auth_token.as_deref(),
+        Some(TEST_STORED_API_TOKEN)
+    );
+
+    let server = MockServer::start(vec![MockResponse::json(
+        200,
+        json!([{"id": 1, "title": "News", "feed_count": 0, "total_unread": 0}]),
+    )]);
+    StoredConfig {
+        version: 1,
+        base_url: server.base_url.clone(),
+        api_token: TEST_STORED_API_TOKEN.to_string(),
+        api_key_id: 1,
+    }
+    .write(Some(&config_path))
+    .unwrap();
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_miniflux-cli"))
+        .args(["categories", "list"])
+        .env("HOME", directory.path())
+        .env("USERPROFILE", directory.path())
+        .env_remove("XDG_CONFIG_HOME")
+        .env("MINIFLUX_API_TOKEN", "environment-token")
+        .env_remove("MINIFLUX_BASE_URL")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(
+        server.request(0).auth_token.as_deref(),
+        Some("environment-token")
+    );
 }
 
 #[test]

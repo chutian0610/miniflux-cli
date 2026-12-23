@@ -1,4 +1,4 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Deserialize, Default)]
 pub struct MinifluxCategory {
@@ -62,4 +62,21 @@ pub struct MinifluxEntries {
 pub struct MinifluxFetchedContent {
     pub content: String,
     pub reading_time: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct CreateApiKey {
+    pub description: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct MinifluxApiKey {
+    #[serde(default)]
+    pub id: i64,
+    #[serde(default)]
+    pub token: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub created_at: String,
 }

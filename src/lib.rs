@@ -1,4 +1,5 @@
 pub mod api;
+pub mod auth;
 pub mod cli;
 pub mod config;
 pub mod error;
@@ -23,6 +24,11 @@ pub fn execute(
 ) -> Result<CommandOutput, AppError> {
     let client = Client::new(config)?;
     let data = match command {
+        Command::Auth { .. } => {
+            return Err(AppError::Internal(
+                "auth commands are handled before command execution".to_string(),
+            ))
+        }
         Command::Categories {
             command: CategoriesCommand::List,
         } => CommandOutput::Categories(SuccessEnvelope {

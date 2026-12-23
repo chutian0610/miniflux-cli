@@ -3,7 +3,10 @@ use std::time::Duration;
 use crate::cli::EntryStatusFilter;
 use crate::config::Config;
 use crate::error::AppError;
-use crate::models::{MinifluxCategory, MinifluxEntries, MinifluxEntry, MinifluxFetchedContent};
+use crate::models::{
+    CreateApiKey, MinifluxApiKey, MinifluxCategory, MinifluxEntries, MinifluxEntry,
+    MinifluxFetchedContent,
+};
 
 pub struct Client {
     http: reqwest::blocking::Client,
@@ -49,6 +52,26 @@ impl Client {
         self.decode_json(response)
     }
 
+    pub fn create_api_key(
+        base_api_url: &str,
+        username: &str,
+        password: &str,
+        description: &str,
+    ) -> Result<MinifluxApiKey, AppError> {
+        let http = reqwest::blocking::Client::builder()
+            .timeout(Duration::from_secs(30))
+            .build()
+            .map_err(|error| AppError::Internal(error.to_string()))?;
+        let response = http
+            .post(format!("{base_api_url}/api-keys"))
+            .basic_auth(username.to_string(), Some(password.to_string()))
+            .json(&CreateApiKey {
+                description: description.to_string(),
+            })
+            .send()?;
+        Self::decode_response(response)
+    }
+
     pub fn put_json<B>(&self, path: &str, body: &B) -> Result<(), AppError>
     where
         B: serde::Serialize,
@@ -76,6 +99,27 @@ impl Client {
         response
             .json::<T>()
             .map_err(|error| AppError::Internal(error.to_string()))
+    }
+
+    fn decode_response<T>(response: reqwest::blocking::Response) -> Result<T, AppError>
+    where
+        T: for<'de> serde::Deserialize<'de>,
+    {
+        let status = response.status();
+        if !status.is_success() {
+            return Err(AppError::from_status(status.as_u16()));
+        }
+        response
+            .json::<T>()
+            .map_err(|error| AppError::Internal(error.to_string()))
+    }
+
+    fn require_success(response: reqwest::blocking::Response) -> Result<(), AppError> {
+        let status = response.status();
+        if !status.is_success() {
+            return Err(AppError::from_status(status.as_u16()));
+        }
+        Ok(())
     }
 
     fn url(&self, path: &str) -> Result<String, AppError> {
@@ -124,6 +168,15 @@ impl Client {
     ) -> Result<(), AppError> {
         let body = operation.request_body(entry_ids);
         self.put_json("/entries", &body)
+    }
+
+    pub fn delete_api_key(&self, api_key_id: i64) -> Result<(), AppError> {
+        let response = self
+            .http
+            .delete(self.url(&format!("/api-keys/{api_key_id}"))?)
+            .header("X-Auth-Token", &self.api_token)
+            .send()?;
+        Self::require_success(response)
     }
 }
 

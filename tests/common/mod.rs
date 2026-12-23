@@ -34,6 +34,7 @@ pub struct MockRequest {
     pub query: String,
     pub body: String,
     pub auth_token: Option<String>,
+    pub authorization: Option<String>,
 }
 
 #[derive(Debug)]
@@ -129,6 +130,7 @@ fn serve_request(stream: TcpStream, response: MockResponse) -> MockRequest {
         query,
         body: String::from_utf8_lossy(&body).to_string(),
         auth_token: headers.get("x-auth-token").cloned(),
+        authorization: headers.get("authorization").cloned(),
     };
 
     let mut stream = stream;

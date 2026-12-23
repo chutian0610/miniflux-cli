@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use clap::{Parser, Subcommand, ValueEnum};
 use serde::Serialize;
 
@@ -7,7 +9,7 @@ use serde::Serialize;
     version,
     about = "Read and manage Miniflux entries through a JSON contract",
     long_about = "A JSON-first Miniflux CLI for AI readers.\n\nSuccessful commands write one JSON document to stdout. Failed commands write a stable JSON error to stdout and a human diagnostic to stderr. Reading an Entry never changes Read Status.",
-    after_help = "Configuration is read only from MINIFLUX_BASE_URL and MINIFLUX_API_TOKEN."
+    after_help = "MINIFLUX_BASE_URL and MINIFLUX_API_TOKEN override the local auth config when set."
 )]
 pub struct Cli {
     /// Minimum Body Text length in Unicode scalar values before browser fallback is suggested.
@@ -25,6 +27,11 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
+    /// Authenticate this machine and manage its local API-key config.
+    Auth {
+        #[command(subcommand)]
+        command: AuthCommand,
+    },
     /// Work with Miniflux categories.
     Categories {
         #[command(subcommand)]
@@ -34,6 +41,37 @@ pub enum Command {
     Entries {
         #[command(subcommand)]
         command: EntriesCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum AuthCommand {
+    /// Create a Miniflux API key and save it in a private local config.
+    Login {
+        /// Miniflux server root URL; defaults to MINIFLUX_BASE_URL.
+        #[arg(long, value_name = "URL")]
+        base_url: Option<String>,
+        /// Miniflux username; omit it to prompt.
+        #[arg(long, value_name = "USERNAME")]
+        username: Option<String>,
+        /// Read the password from one line of stdin instead of a hidden prompt.
+        #[arg(long)]
+        password_stdin: bool,
+        /// API-key description; defaults to miniflux-cli plus a Unix timestamp.
+        #[arg(long, value_name = "TEXT")]
+        description: Option<String>,
+        /// Local config path; defaults to the platform config directory.
+        #[arg(long, value_name = "PATH")]
+        config: Option<PathBuf>,
+        /// Replace an existing local config; the previous API key stays valid.
+        #[arg(long)]
+        force: bool,
+    },
+    /// Revoke the saved API key and remove the local config.
+    Logout {
+        /// Local config path; defaults to the platform config directory.
+        #[arg(long, value_name = "PATH")]
+        config: Option<PathBuf>,
     },
 }
 
@@ -125,6 +163,8 @@ pub struct SuccessEnvelope<T> {
 
 #[derive(Debug)]
 pub enum CommandOutput {
+    Login(SuccessEnvelope<LoginOutput>),
+    Logout(SuccessEnvelope<LogoutOutput>),
     EntryList(EntryListOutput),
     Categories(SuccessEnvelope<Vec<CategoryOutput>>),
     Entry(SuccessEnvelope<EntryOutput>),
@@ -144,6 +184,8 @@ impl serde::Serialize for CommandOutput {
         S: serde::Serializer,
     {
         match self {
+            Self::Login(output) => output.serialize(serializer),
+            Self::Logout(output) => output.serialize(serializer),
             Self::EntryList(output) => output.serialize(serializer),
             Self::Categories(output) => output.serialize(serializer),
             Self::Entry(output) => output.serialize(serializer),
@@ -165,6 +207,21 @@ pub struct CategoryOutput {
     pub title: String,
     pub feed_count: i64,
     pub total_unread: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct LoginOutput {
+    pub config_path: String,
+    pub api_key_id: i64,
+    pub description: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct LogoutOutput {
+    pub config_path: String,
+    pub api_key_id: i64,
+    pub revoked: bool,
 }
 
 #[derive(Debug, Serialize)]

@@ -4,6 +4,14 @@
 
 一条来自 Miniflux 订阅源的文章。Agent 阅读和标记状态的最小单位。
 
+## API Key
+
+Miniflux 签发的长期访问凭据。`auth login` 通过用户名和密码换取一把新 key，并把 token 保存在本地 Auth Config 中。
+
+## Auth Config
+
+`auth login` 写入的本地 JSON 文件。它保存 Miniflux base URL、API token 和 API-key ID；`auth logout` 使用该 ID 撤销 key 并删除文件。环境变量优先于其中的同名字段。
+
 ## Entry Content
 
 Miniflux 为 Entry 保存的最终 HTML。它不一定等于订阅源中的原始 HTML，因为 Miniflux 在刷新流程中可能已经应用过滤、重写和抽取规则。

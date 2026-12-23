@@ -1,6 +1,7 @@
 use clap::Parser;
-use miniflux_cli::cli::{Cli, ErrorEnvelope};
-use miniflux_cli::config::Config;
+use miniflux_cli::auth::{login, logout, LoginOptions, LogoutOptions};
+use miniflux_cli::cli::{AuthCommand, Cli, Command, CommandOutput, ErrorEnvelope};
+use miniflux_cli::config::{Config, StoredConfig};
 use miniflux_cli::error::{AppError, ErrorKind};
 use miniflux_cli::execute;
 use miniflux_cli::security::{redact_json, redact_string};
@@ -8,7 +9,15 @@ use miniflux_cli::security::{redact_json, redact_string};
 fn main() {
     let cli = Cli::parse();
     if let Err(error) = run(cli) {
-        let token = std::env::var("MINIFLUX_API_TOKEN").unwrap_or_default();
+        let token = std::env::var("MINIFLUX_API_TOKEN")
+            .ok()
+            .or_else(|| {
+                StoredConfig::read_opt(None)
+                    .ok()
+                    .flatten()
+                    .map(|config| config.api_token)
+            })
+            .unwrap_or_default();
         let payload = error.payload();
         let envelope = ErrorEnvelope {
             data: None,
@@ -41,16 +50,48 @@ fn run(cli: Cli) -> Result<(), AppError> {
             status: None,
         });
     }
-    let config = Config::from_env()?;
-    let threshold = cli.needs_browser_threshold as usize;
-    let result = execute(&config, &cli.command, threshold)?;
+    let result = match &cli.command {
+        Command::Auth { command } => match command {
+            AuthCommand::Login {
+                base_url,
+                username,
+                password_stdin,
+                description,
+                config,
+                force,
+            } => login(LoginOptions {
+                base_url: base_url.clone(),
+                username: username.clone(),
+                password_stdin: *password_stdin,
+                description: description.clone(),
+                config: config.clone(),
+                force: *force,
+            })?,
+            AuthCommand::Logout { config } => logout(LogoutOptions {
+                config: config.clone(),
+            })?,
+        },
+        _ => {
+            let config = Config::load(None)?;
+            let output = execute(&config, &cli.command, cli.needs_browser_threshold as usize)?;
+            print_success(output, Some(&config.api_token))?;
+            return Ok(());
+        }
+    };
+    print_success(result, None)?;
+    Ok(())
+}
+
+fn print_success(result: CommandOutput, secret: Option<&str>) -> Result<(), AppError> {
     let mut json_value = result
         .to_json()
         .map_err(|error| AppError::Internal(error.to_string()))?;
-    redact_json(&mut json_value, &config.api_token);
+    if let Some(secret) = secret {
+        redact_json(&mut json_value, secret);
+    }
     let json = serde_json::to_string(&json_value)
         .map_err(|error| AppError::Internal(error.to_string()))?;
-    println!("{}", redact(&json, &config.api_token));
+    println!("{}", redact(&json, secret.unwrap_or_default()));
     Ok(())
 }
 
