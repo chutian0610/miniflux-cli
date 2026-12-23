@@ -1,0 +1,115 @@
+docs/adr/0004-local-api-key-config.md
+  s_66b5ce5dc5d93a::t_81206c3353cbc8 1-5
+Cargo.toml
+  s_66b5ce5dc5d93a::t_90814025080990 13,15
+  s_66b5ce5dc5d93a::t_85be3120f6b432 25-27
+src/models.rs
+  s_66b5ce5dc5d93a::t_7b783ec3fe9555 66-82
+  s_66b5ce5dc5d93a::t_450f91b3d49cb9 1
+GLOSSARY.md
+  s_66b5ce5dc5d93a::t_d4dc61a014dfb5 7-14
+src/auth.rs
+  s_66b5ce5dc5d93a::t_582fbf26b078ce 26-31,66
+  s_66b5ce5dc5d93a::t_107b7a7c2eb179 133-134,136
+  s_66b5ce5dc5d93a::t_4504d08a7cfc83 106,113
+  s_66b5ce5dc5d93a::t_79c2d2c24b7570 1-25,32-65,67-105,107-112,114-132,135,137-178
+src/cli.rs
+  s_66b5ce5dc5d93a::t_dc92cb0781e2ce 76,166-167,187-188,212-225
+  s_66b5ce5dc5d93a::t_bf2b9370b48423 226
+  s_66b5ce5dc5d93a::t_76d9b17199286d 77
+  s_66b5ce5dc5d93a::t_f6ca657933598b 1-2,30-34,47-50,53-75
+  s_66b5ce5dc5d93a::t_107b7a7c2eb179 12
+  s_66b5ce5dc5d93a::t_582fbf26b078ce 51
+  s_66b5ce5dc5d93a::t_450f91b3d49cb9 52
+src/main.rs
+  s_66b5ce5dc5d93a::t_87afff9b7df5c8 2,53-85,89-91,94
+  s_66b5ce5dc5d93a::t_3a123f86ef3c18 3
+  s_66b5ce5dc5d93a::t_107b7a7c2eb179 4,12-20
+tests/commands.rs
+  s_66b5ce5dc5d93a::t_fa21c321cf69f7 41,43-46
+  s_66b5ce5dc5d93a::t_74a9af17d0cad6 576,674-678,680-681,698-700,725-727
+  s_66b5ce5dc5d93a::t_84afdf8f1a05de 543-545,547-549
+  s_66b5ce5dc5d93a::t_1c9c8574211bc8 42,546
+  s_66b5ce5dc5d93a::t_a631cd2b9b01d6 615,654,691,718
+  s_66b5ce5dc5d93a::t_e4c0b99d6f135d 573
+  s_66b5ce5dc5d93a::t_d5844520577b8f 506,515,526,641
+  s_66b5ce5dc5d93a::t_9283952b6dcc36 679
+  s_66b5ce5dc5d93a::t_8b4dbb4b771bad 7,514,516-517
+  s_66b5ce5dc5d93a::t_52310d10a8d665 467
+  s_66b5ce5dc5d93a::t_896a577fbf93be 527-530,574-575
+  s_66b5ce5dc5d93a::t_3f63cf4e46f071 59-86,456-466,468-505,507-513,518-525,531-542,550-572,577-614,616-640,642-653,655-673,682-690,692-697,701-705,710-717,719-724,728-736
+  s_66b5ce5dc5d93a::t_f5674b74aa499f 706-709
+README.md
+  s_66b5ce5dc5d93a::t_81206c3353cbc8 33,36,41-61,69,91-94
+  s_66b5ce5dc5d93a::t_b34eb5d5968369 39
+src/api.rs
+  s_66b5ce5dc5d93a::t_2aa90b9bd2618b 74
+  s_66b5ce5dc5d93a::t_021e7e16e3f7d2 73,172-180
+  s_66b5ce5dc5d93a::t_007b3aede97bb7 104-124
+  s_66b5ce5dc5d93a::t_2b431ae6354164 6-9,55-72
+Cargo.lock
+  s_66b5ce5dc5d93a::t_3bd786f58d75d1 237-257,289-298,720-734,790,793,796,840-845,1057-1066,1123-1143,1159-1171,1488-1500
+tests/common/mod.rs
+  s_66b5ce5dc5d93a::t_85be3120f6b432 37,133
+src/config.rs
+  s_66b5ce5dc5d93a::t_450f91b3d49cb9 204
+  s_66b5ce5dc5d93a::t_5c0636a00d3d87 276,285
+  s_66b5ce5dc5d93a::t_e977ff5329b646 1-6,9-10,17-24,26-27,29-30,32-45,51,58,63-102,104-191,193-203,206-215,228-234,236-237,242,268-275,277-284,286-288
+  s_66b5ce5dc5d93a::t_b66ef68ca26df0 103,192,205
+src/lib.rs
+  s_66b5ce5dc5d93a::t_e9c963a7ebdecf 2
+  s_66b5ce5dc5d93a::t_450f91b3d49cb9 27-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "52475fdf3b4687fe76467626191f6b88532301ad",
+  "prompts": {},
+  "sessions": {
+    "s_66b5ce5dc5d93a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29da6-34a4-7652-9a8c-24d68d00474d",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": null
+    }
+  },
+  "trace_turns": {
+    "t_007b3aede97bb7": 28,
+    "t_021e7e16e3f7d2": 28,
+    "t_107b7a7c2eb179": 28,
+    "t_1c9c8574211bc8": 28,
+    "t_2b431ae6354164": 28,
+    "t_3a123f86ef3c18": 28,
+    "t_3f63cf4e46f071": 28,
+    "t_4504d08a7cfc83": 28,
+    "t_450f91b3d49cb9": 28,
+    "t_52310d10a8d665": 28,
+    "t_582fbf26b078ce": 28,
+    "t_5c0636a00d3d87": 28,
+    "t_74a9af17d0cad6": 28,
+    "t_79c2d2c24b7570": 28,
+    "t_7b783ec3fe9555": 28,
+    "t_81206c3353cbc8": 28,
+    "t_84afdf8f1a05de": 28,
+    "t_85be3120f6b432": 28,
+    "t_87afff9b7df5c8": 28,
+    "t_896a577fbf93be": 28,
+    "t_8b4dbb4b771bad": 28,
+    "t_90814025080990": 28,
+    "t_9283952b6dcc36": 31,
+    "t_a631cd2b9b01d6": 28,
+    "t_b34eb5d5968369": 28,
+    "t_b66ef68ca26df0": 28,
+    "t_d4dc61a014dfb5": 28,
+    "t_d5844520577b8f": 28,
+    "t_dc92cb0781e2ce": 28,
+    "t_e4c0b99d6f135d": 28,
+    "t_e977ff5329b646": 28,
+    "t_e9c963a7ebdecf": 28,
+    "t_f5674b74aa499f": 28,
+    "t_f6ca657933598b": 28,
+    "t_fa21c321cf69f7": 28
+  }
+}
