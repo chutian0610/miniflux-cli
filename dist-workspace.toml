@@ -16,3 +16,6 @@ publish-jobs = ["./publish"]
 pr-run-mode = "plan"
 allow-dirty = ["ci"]
 github-custom-job-permissions = { publish = { contents = "read", id-token = "write" } }
+
+[dist.github-custom-runners]
+aarch64-apple-darwin = "macos-15-intel"
