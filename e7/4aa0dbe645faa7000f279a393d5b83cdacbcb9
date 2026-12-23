@@ -1,0 +1,22 @@
+.github/workflows/publish.yml
+  s_66b5ce5dc5d93a::t_542fc64e3f6229 1-53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "e74aa0dbe645faa7000f279a393d5b83cdacbcb9",
+  "prompts": {},
+  "sessions": {
+    "s_66b5ce5dc5d93a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29da6-34a4-7652-9a8c-24d68d00474d",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "chumin.ct <chumin.ct@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_462072a2138533": 40
+  }
+}
