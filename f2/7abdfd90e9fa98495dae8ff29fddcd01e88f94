@@ -1,0 +1,32 @@
+Cargo.toml
+  s_66b5ce5dc5d93a::t_4adb91bcd18f6e 29-32
+.github/workflows/publish.yml
+  s_66b5ce5dc5d93a::t_4adb91bcd18f6e 4,6-7,9,12,25-26,32,35-36
+dist-workspace.toml
+  s_66b5ce5dc5d93a::t_561b36964d40df 17
+  s_66b5ce5dc5d93a::t_4adb91bcd18f6e 1-16,18
+.github/workflows/release.yml
+  s_66b5ce5dc5d93a::t_b2d8a00b743641 1-285,287-311
+  s_66b5ce5dc5d93a::t_561b36964d40df 286
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "f27abdfd90e9fa98495dae8ff29fddcd01e88f94",
+  "prompts": {},
+  "sessions": {
+    "s_66b5ce5dc5d93a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29da6-34a4-7652-9a8c-24d68d00474d",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "chumin.ct <chumin.ct@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_4adb91bcd18f6e": 51,
+    "t_561b36964d40df": 51,
+    "t_b2d8a00b743641": 51
+  }
+}
