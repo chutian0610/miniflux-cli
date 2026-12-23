@@ -1,0 +1,26 @@
+Cargo.toml
+  s_66b5ce5dc5d93a::t_91f56011134b8b 3
+README.md
+  s_66b5ce5dc5d93a::t_91f56011134b8b 58
+Cargo.lock
+  s_66b5ce5dc5d93a::t_106d52447e070a 787
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "6129c7232d573b4b6e3e109edb81da432ac9b8b9",
+  "prompts": {},
+  "sessions": {
+    "s_66b5ce5dc5d93a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29da6-34a4-7652-9a8c-24d68d00474d",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "chumin.ct <chumin.ct@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_91f56011134b8b": 68
+  }
+}
