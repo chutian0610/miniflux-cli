@@ -1,0 +1,25 @@
+dist-workspace.toml
+  s_66b5ce5dc5d93a::t_406d290c697c1b 19-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "065344e2b9b01fa329205f536ee7898e2ab57df5",
+  "prompts": {},
+  "sessions": {
+    "s_66b5ce5dc5d93a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29da6-34a4-7652-9a8c-24d68d00474d",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "chumin.ct <chumin.ct@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_4061cbba7e323a": 83,
+    "t_406d290c697c1b": 83,
+    "t_6bf7286c434e0d": 83,
+    "t_d6a96222d74e12": 83
+  }
+}
