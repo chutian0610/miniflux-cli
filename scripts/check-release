@@ -1,0 +1,35 @@
+#!/bin/bash
+set -euo pipefail
+
+temporary_directory="$(mktemp -d)"
+trap 'rm -rf "${temporary_directory}"' EXIT
+
+dist_version="$(dist --version)"
+if [[ "${dist_version}" != 'cargo-dist 0.34.0' ]]; then
+    echo "release checks require cargo-dist 0.34.0, found ${dist_version}" >&2
+    exit 2
+fi
+
+dist plan --output-format=json >"${temporary_directory}/plan.json"
+
+expected_targets=$'aarch64-apple-darwin\naarch64-unknown-linux-gnu\nx86_64-apple-darwin\nx86_64-pc-windows-msvc\nx86_64-unknown-linux-gnu'
+actual_targets="$(jq -r '.ci.github.artifacts_matrix.include[].dist_args |
+    capture("--target=(?<target>[^ ]+)").target' "${temporary_directory}/plan.json" | LC_ALL=C sort)"
+if [[ "${actual_targets}" != "${expected_targets}" ]]; then
+    echo "unexpected release targets:\n${actual_targets}" >&2
+    exit 2
+fi
+
+apple_silicon_runner="$(
+    jq -r '.ci.github.artifacts_matrix.include[] |
+        select(.dist_args == "--artifacts=local --target=aarch64-apple-darwin") |
+        .runner' "${temporary_directory}/plan.json"
+)"
+if [[ "${apple_silicon_runner}" != 'macos-15-intel' ]]; then
+    echo "aarch64-apple-darwin must use macos-15-intel, found ${apple_silicon_runner}" >&2
+    exit 2
+fi
+
+grep -Fx 'publish-jobs = ["./publish"]' dist-workspace.toml >/dev/null
+grep -Fx 'allow-dirty = ["ci"]' dist-workspace.toml >/dev/null
+grep -Fx '    uses: ./.github/workflows/publish.yml' .github/workflows/release.yml >/dev/null

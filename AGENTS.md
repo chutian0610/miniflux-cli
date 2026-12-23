@@ -18,6 +18,10 @@ Single-context layout with root `GLOSSARY.md` and `docs/adr/`. See `docs/agents/
 
 Run `./scripts/check` for the same fmt, clippy, and test gate used by CI.
 
+### Release configuration
+
+After changing release workflows or `dist-workspace.toml`, see `docs/agents/release.md`.
+
 ### Real API integration
 
 Before real Miniflux API commands or smoke tests, see `docs/agents/integration.md`.
