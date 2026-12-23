@@ -55,7 +55,7 @@ cargo install --locked --path .
 Or install a Git tag directly:
 
 ```sh
-cargo install --locked --git https://github.com/chutian0610/miniflux-cli --tag v0.1.2
+cargo install --locked --git https://github.com/chutian0610/miniflux-cli --tag v0.2.0
 ```
 
 ## Documentation
