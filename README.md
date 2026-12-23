@@ -78,3 +78,7 @@ Successful commands print one JSON document to stdout. Failed commands print a s
 ```sh
 ./scripts/check
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
