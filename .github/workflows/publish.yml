@@ -1,16 +1,15 @@
 name: Publish to crates.io
 
 on:
-  release:
-    types: [published]
-  workflow_dispatch:
+  workflow_call:
     inputs:
-      tag:
-        description: Release tag to publish
+      plan:
+        description: cargo-dist release plan JSON
         required: true
+        type: string
 
 concurrency:
-  group: publish-${{ github.ref }}
+  group: cratesio-${{ fromJson(inputs.plan).announcement_tag }}
   cancel-in-progress: false
 
 jobs:
@@ -23,17 +22,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag || github.event.release.tag_name }}
+          persist-credentials: false
+          ref: ${{ fromJson(inputs.plan).announcement_tag }}
 
       - uses: dtolnay/rust-toolchain@stable
 
       - name: Validate release tag and package version
         env:
-          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+          TAG: ${{ fromJson(inputs.plan).announcement_tag }}
         run: |
           case "$TAG" in
-            v*) ;;
-            *) echo "Release tag must start with v: $TAG" >&2; exit 2 ;;
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "Release tag must be a v-prefixed semver tag: $TAG" >&2; exit 2 ;;
           esac
 
           package_version="$(cargo metadata --locked --no-deps --format-version 1 |

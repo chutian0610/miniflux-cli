@@ -26,3 +26,7 @@ serde_json = "1.0"
 
 [dev-dependencies]
 tempfile = "3.22"
+
+[profile.dist]
+inherits = "release"
+lto = "thin"
