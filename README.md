@@ -83,7 +83,7 @@ printf '%s\n' "$MINIFLUX_API_TOKEN" |
     --api-key-stdin
 ```
 
-Imported keys are verified with `/v1/me`, but their remote API-key ID is unknown and stored as `0`. `auth logout` removes the local config and reports `revoked: false`; it cannot revoke a key the CLI did not create.
+Imported keys are verified with `/v1/me`, but their remote API-key ID is unknown and stored as `null`. A local config written by v0.2.0 with the old `0` sentinel is read back as `null`. `auth logout` removes the local config and reports `revoked: false`; it cannot revoke a key the CLI did not create.
 
 The default config path follows the platform convention:
 
@@ -93,7 +93,7 @@ The default config path follows the platform convention:
 
 Use `--config PATH` to select another file. On Unix, the file is atomically written with mode `0600`. It is still a plaintext bearer token: protect it like any other credential, and avoid synced or shared directories.
 
-`auth logout` revokes a saved API key that the CLI created and removes the file. An imported key has unknown ID `0`, so logout only removes local state. `login --force` replaces the local config, but Miniflux keeps the previous API key valid; run `auth logout` first when the old key should be revoked.
+`auth logout` revokes a saved API key that the CLI created and removes the file. An imported key has unknown ID `null`, so logout only removes local state. `login --force` replaces the local config, but Miniflux keeps the previous API key valid; run `auth logout` first when the old key should be revoked.
 
 For non-interactive login, send a one-line password through stdin instead of an argument:
 
@@ -131,6 +131,8 @@ miniflux-cli auth login \
 
 miniflux-cli auth logout [--config PATH]
 ```
+
+`auth --help` points to `auth login --help`, which contains the base URL and credential options. Login output includes `imported`; created keys return populated `api_key_id`, `description`, and `created_at`, while imported keys return those fields as `null`. Logout reports `api_key_id` as `null` and `revoked` as `false` for imported keys.
 
 ### Categories
 

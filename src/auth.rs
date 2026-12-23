@@ -8,8 +8,9 @@ use crate::api::Client;
 use crate::cli::{CommandOutput, LoginOutput, LogoutOutput, SuccessEnvelope};
 use crate::config::{Config, StoredConfig};
 use crate::error::AppError;
+use crate::models::MinifluxApiKey;
 
-/// Input values for creating an API key and storing a local configuration.
+/// Input values for creating or importing an API key and storing it locally.
 #[derive(Debug)]
 pub struct LoginOptions {
     /// Miniflux server root URL; falls back to `MINIFLUX_BASE_URL`.
@@ -35,7 +36,7 @@ pub struct LogoutOptions {
     pub config: Option<PathBuf>,
 }
 
-/// Creates a Miniflux API key and atomically stores it locally.
+/// Creates or imports a Miniflux API key and atomically stores it locally.
 ///
 /// Existing configuration is rejected unless `options.force` is set. Force
 /// replacement does not revoke the previous key; use [`logout`] for that.
@@ -45,7 +46,7 @@ pub fn login(options: LoginOptions) -> Result<CommandOutput, AppError> {
             .ok()
             .filter(|base_url| !base_url.is_empty())
     });
-    let base_api_url = normalize_root_api_url(base_url.as_deref())?;
+    let server_root = parse_server_root(base_url.as_deref())?;
     let config_path = StoredConfig::config_path(options.config.as_deref())?;
     if config_path.exists() && !options.force {
         return Err(AppError::InvalidInput {
@@ -67,10 +68,10 @@ pub fn login(options: LoginOptions) -> Result<CommandOutput, AppError> {
         });
     }
 
-    let (api_token, created_api_key) = if options.api_key_stdin {
+    let credential = if options.api_key_stdin {
         let api_token = read_api_key_from_stdin()?;
-        Client::verify_api_token(&base_api_url, &api_token)?;
-        (api_token, None)
+        Client::verify_api_token(&server_root.base_api_url(), &api_token)?;
+        LoginCredential::imported(api_token)
     } else {
         let username = match options.username.as_deref() {
             Some(username) => require_text("username", username)?,
@@ -86,36 +87,20 @@ pub fn login(options: LoginOptions) -> Result<CommandOutput, AppError> {
             None => default_description(),
         };
 
-        let api_key = Client::create_api_key(&base_api_url, &username, &password, &description)?;
-        if api_key.id <= 0 || api_key.token.is_empty() {
-            return Err(AppError::Internal(
-                "Miniflux returned an incomplete API-key response".to_string(),
-            ));
-        }
-        (api_key.token.clone(), Some(api_key))
+        let api_key = Client::create_api_key(
+            &server_root.base_api_url(),
+            &username,
+            &password,
+            &description,
+        )?;
+        LoginCredential::created(api_key)?
     };
 
-    let created = created_api_key.as_ref();
-    let stored = StoredConfig {
-        version: crate::config::CONFIG_VERSION,
-        base_url: normalize_root_url_for_storage(base_url.as_deref())?,
-        api_token,
-        api_key_id: created.map(|api_key| api_key.id).unwrap_or_default(),
-    };
+    let stored = credential.stored_config(server_root.root_url());
     let saved_path = stored.write(options.config.as_deref())?;
 
     Ok(CommandOutput::Login(SuccessEnvelope {
-        data: LoginOutput {
-            config_path: saved_path.display().to_string(),
-            api_key_id: created.map(|api_key| api_key.id).unwrap_or_default(),
-            description: created
-                .map(|api_key| api_key.description.clone())
-                .unwrap_or_default(),
-            created_at: created
-                .map(|api_key| api_key.created_at.clone())
-                .unwrap_or_default(),
-            imported: options.api_key_stdin,
-        },
+        data: credential.login_output(saved_path.display().to_string()),
     }))
 }
 
@@ -128,10 +113,10 @@ pub fn logout(options: LogoutOptions) -> Result<CommandOutput, AppError> {
     let stored = StoredConfig::read_opt(options.config.as_deref())?.ok_or_else(|| {
         AppError::Config("local config does not exist; run auth login first".to_string())
     })?;
-    let config = Config::from_sources(&stored.base_url, &stored.api_token)?;
-    let revoked = if stored.api_key_id > 0 {
+    let revoked = if let Some(api_key_id) = stored.api_key_id {
+        let config = Config::from_sources(&stored.base_url, &stored.api_token)?;
         let client = Client::new(&config)?;
-        match client.delete_api_key(stored.api_key_id) {
+        match client.delete_api_key(api_key_id) {
             Ok(()) => true,
             Err(AppError::NotFound { .. }) => false,
             Err(error) => return Err(error),
@@ -150,21 +135,67 @@ pub fn logout(options: LogoutOptions) -> Result<CommandOutput, AppError> {
     }))
 }
 
-fn normalize_root_api_url(base_url: Option<&str>) -> Result<String, AppError> {
-    let base_url = base_url.ok_or_else(|| {
-        AppError::Config("MINIFLUX_BASE_URL or --base-url is required for auth login".to_string())
-    })?;
-    crate::config::normalize_base_url(base_url)
+/// Credentials and known metadata produced by one login flow.
+#[derive(Debug)]
+struct LoginCredential {
+    api_token: String,
+    api_key_id: Option<i64>,
+    description: Option<String>,
+    created_at: Option<String>,
+    imported: bool,
 }
 
-fn normalize_root_url_for_storage(base_url: Option<&str>) -> Result<String, AppError> {
+impl LoginCredential {
+    fn imported(api_token: String) -> Self {
+        Self {
+            api_token,
+            api_key_id: None,
+            description: None,
+            created_at: None,
+            imported: true,
+        }
+    }
+
+    fn created(api_key: MinifluxApiKey) -> Result<Self, AppError> {
+        if api_key.id <= 0 || api_key.token.is_empty() {
+            return Err(AppError::Internal(
+                "Miniflux returned an incomplete API-key response".to_string(),
+            ));
+        }
+        Ok(Self {
+            api_key_id: Some(api_key.id),
+            api_token: api_key.token,
+            description: Some(api_key.description),
+            created_at: Some(api_key.created_at),
+            imported: false,
+        })
+    }
+
+    fn stored_config(&self, base_url: String) -> StoredConfig {
+        StoredConfig {
+            version: crate::config::CONFIG_VERSION,
+            base_url,
+            api_token: self.api_token.clone(),
+            api_key_id: self.api_key_id,
+        }
+    }
+
+    fn login_output(&self, config_path: String) -> LoginOutput {
+        LoginOutput {
+            config_path,
+            api_key_id: self.api_key_id,
+            description: self.description.clone(),
+            created_at: self.created_at.clone(),
+            imported: self.imported,
+        }
+    }
+}
+
+fn parse_server_root(base_url: Option<&str>) -> Result<crate::config::ServerRoot, AppError> {
     let base_url = base_url.ok_or_else(|| {
         AppError::Config("MINIFLUX_BASE_URL or --base-url is required for auth login".to_string())
     })?;
-    let mut normalized = crate::config::normalize_root_url(base_url)?;
-    let path = normalized.path().to_string();
-    normalized.set_path(path.trim_end_matches('/'));
-    Ok(normalized.to_string())
+    crate::config::ServerRoot::parse(base_url)
 }
 
 fn require_text(field: &str, value: &str) -> Result<String, AppError> {

@@ -5,6 +5,8 @@ use std::path::PathBuf;
 use clap::{Parser, Subcommand, ValueEnum};
 use serde::Serialize;
 
+use crate::api::{EntryStatus, MarkKind};
+
 #[derive(Debug, Parser)]
 #[command(
     name = "miniflux-cli",
@@ -58,7 +60,7 @@ pub enum Command {
 /// Authentication subcommands.
 #[derive(Debug, Subcommand)]
 pub enum AuthCommand {
-    /// Create a Miniflux API key and save it in a private local config.
+    /// Create or import a Miniflux API key and save it in a private local config.
     Login {
         /// Miniflux server root URL; defaults to MINIFLUX_BASE_URL.
         #[arg(long, value_name = "URL")]
@@ -106,6 +108,14 @@ pub enum EntryStatusFilter {
     Read,
 }
 
+impl From<EntryStatusFilter> for EntryStatus {
+    fn from(status: EntryStatusFilter) -> Self {
+        match status {
+            EntryStatusFilter::Unread => Self::Unread,
+            EntryStatusFilter::Read => Self::Read,
+        }
+    }
+}
 /// Entry read, fetch, and state-change subcommands.
 #[derive(Debug, Subcommand)]
 pub enum EntriesCommand {
@@ -253,14 +263,17 @@ pub struct CategoryOutput {
 pub struct LoginOutput {
     /// Path where the private configuration was written.
     pub config_path: String,
-    /// Miniflux API-key ID.
-    pub api_key_id: i64,
-    /// Description stored with the API key.
-    pub description: String,
+    /// Miniflux API-key ID; `null` for imported keys.
+    pub api_key_id: Option<i64>,
+    /// Description stored with a created API key; `null` for imported keys.
+    pub description: Option<String>,
     /// Whether login imported an existing key rather than creating one.
+    ///
+    /// Retained as an explicit result flag so callers do not infer it from
+    /// null metadata, which could conflict with future Miniflux fields.
     pub imported: bool,
-    /// Miniflux-provided creation timestamp.
-    pub created_at: String,
+    /// Miniflux-provided creation timestamp; `null` for imported keys.
+    pub created_at: Option<String>,
 }
 
 /// Result payload for a successful logout.
@@ -270,8 +283,8 @@ pub struct LogoutOutput {
     pub config_path: String,
     /// Miniflux API-key ID that logout attempted to revoke.
     ///
-    /// The value is `0` when the imported key's remote ID is unknown.
-    pub api_key_id: i64,
+    /// `null` when an imported key's remote ID is unknown.
+    pub api_key_id: Option<i64>,
     /// Whether Miniflux confirmed that the key was revoked.
     pub revoked: bool,
 }
@@ -403,16 +416,14 @@ impl MarkOperation {
         }
     }
 
-    /// Builds the exact JSON body expected by Miniflux.
-    pub fn request_body(&self, entry_ids: &[i64]) -> serde_json::Value {
-        let mut body = serde_json::json!({ "entry_ids": entry_ids });
+    /// Converts this CLI operation at the remote-intent seam.
+    pub fn remote_kind(self) -> MarkKind {
         match self {
-            Self::Read => body["status"] = "read".into(),
-            Self::Unread => body["status"] = "unread".into(),
-            Self::Save => body["starred"] = true.into(),
-            Self::Unsave => body["starred"] = false.into(),
+            Self::Read => MarkKind::Read,
+            Self::Unread => MarkKind::Unread,
+            Self::Save => MarkKind::Save,
+            Self::Unsave => MarkKind::Unsave,
         }
-        body
     }
 
     /// Builds the stable CLI output for this operation.

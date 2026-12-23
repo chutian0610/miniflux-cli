@@ -1,9 +1,8 @@
 use clap::Parser;
-use miniflux_cli::auth::{login, logout, LoginOptions, LogoutOptions};
-use miniflux_cli::cli::{AuthCommand, Cli, Command, CommandOutput, ErrorEnvelope};
-use miniflux_cli::config::{Config, StoredConfig};
+use miniflux_cli::cli::{Cli, CommandOutput, ErrorEnvelope};
+use miniflux_cli::config::StoredConfig;
+use miniflux_cli::dispatch;
 use miniflux_cli::error::{AppError, ErrorKind};
-use miniflux_cli::execute;
 use miniflux_cli::security::{redact_json, redact_string};
 
 fn main() {
@@ -44,43 +43,8 @@ fn main() {
 }
 
 fn run(cli: Cli) -> Result<(), AppError> {
-    if cli.needs_browser_threshold == 0 {
-        return Err(AppError::InvalidInput {
-            message: "--needs-browser-threshold must be at least 1".to_string(),
-            status: None,
-        });
-    }
-    let result = match &cli.command {
-        Command::Auth { command } => match command {
-            AuthCommand::Login {
-                base_url,
-                username,
-                password_stdin,
-                api_key_stdin,
-                description,
-                config,
-                force,
-            } => login(LoginOptions {
-                base_url: base_url.clone(),
-                username: username.clone(),
-                password_stdin: *password_stdin,
-                api_key_stdin: *api_key_stdin,
-                description: description.clone(),
-                config: config.clone(),
-                force: *force,
-            })?,
-            AuthCommand::Logout { config } => logout(LogoutOptions {
-                config: config.clone(),
-            })?,
-        },
-        _ => {
-            let config = Config::load(None)?;
-            let output = execute(&config, &cli.command, cli.needs_browser_threshold as usize)?;
-            print_success(output, Some(&config.api_token))?;
-            return Ok(());
-        }
-    };
-    print_success(result, None)?;
+    let executed = dispatch(cli)?;
+    print_success(executed.output, executed.redaction_token.as_deref())?;
     Ok(())
 }
 

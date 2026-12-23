@@ -2,13 +2,57 @@
 
 use std::time::Duration;
 
-use crate::cli::EntryStatusFilter;
 use crate::config::Config;
 use crate::error::AppError;
 use crate::models::{
     CreateApiKey, MinifluxApiKey, MinifluxCategory, MinifluxEntries, MinifluxEntry,
     MinifluxFetchedContent,
 };
+
+/// A Miniflux entry read-status filter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EntryStatus {
+    /// Entries that have not been read.
+    Unread,
+    /// Entries that have been read.
+    Read,
+}
+
+impl EntryStatus {
+    fn query_value(self) -> &'static str {
+        match self {
+            Self::Unread => "unread",
+            Self::Read => "read",
+        }
+    }
+}
+
+/// A Miniflux batch state-change operation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MarkKind {
+    /// Mark entries as read.
+    Read,
+    /// Mark entries as unread.
+    Unread,
+    /// Star entries.
+    Save,
+    /// Unstar entries.
+    Unsave,
+}
+
+impl MarkKind {
+    /// Builds the exact JSON body expected by Miniflux.
+    pub fn request_body(self, entry_ids: &[i64]) -> serde_json::Value {
+        let mut body = serde_json::json!({ "entry_ids": entry_ids });
+        match self {
+            Self::Read => body["status"] = "read".into(),
+            Self::Unread => body["status"] = "unread".into(),
+            Self::Save => body["starred"] = true.into(),
+            Self::Unsave => body["starred"] = false.into(),
+        }
+        body
+    }
+}
 
 /// A blocking HTTP client bound to one Miniflux API base URL and token.
 pub struct Client {
@@ -29,7 +73,7 @@ pub struct EntryListQuery<'a> {
     /// Miniflux full-text search expression.
     pub search: Option<&'a str>,
     /// Explicit entry-status filter.
-    pub status: EntryStatusFilter,
+    pub status: EntryStatus,
     /// Whether only starred entries are returned.
     pub starred: bool,
     /// Maximum number of entries requested.
@@ -42,12 +86,9 @@ impl Client {
     /// Creates a client from normalized configuration values.
     pub fn new(config: &Config) -> Result<Self, AppError> {
         Ok(Self {
-            http: reqwest::blocking::Client::builder()
-                .timeout(Duration::from_secs(30))
-                .build()
-                .map_err(|error| AppError::Internal(error.to_string()))?,
-            base_api_url: config.base_api_url.clone(),
-            api_token: config.api_token.clone(),
+            http: Self::blocking_client()?,
+            base_api_url: config.base_api_url(),
+            api_token: config.api_token().to_string(),
         })
     }
 
@@ -64,7 +105,15 @@ impl Client {
             request = request.query(&[(key, value)]);
         }
         let response = request.send()?;
-        self.decode_json(response)
+        Self::decode_response(response)
+    }
+
+    /// Creates a blocking HTTP client shared by standalone API operations.
+    fn blocking_client() -> Result<reqwest::blocking::Client, AppError> {
+        reqwest::blocking::Client::builder()
+            .timeout(Duration::from_secs(30))
+            .build()
+            .map_err(|error| AppError::Internal(error.to_string()))
     }
 
     /// Creates a Miniflux API key by using basic authentication.
@@ -77,10 +126,7 @@ impl Client {
         password: &str,
         description: &str,
     ) -> Result<MinifluxApiKey, AppError> {
-        let http = reqwest::blocking::Client::builder()
-            .timeout(Duration::from_secs(30))
-            .build()
-            .map_err(|error| AppError::Internal(error.to_string()))?;
+        let http = Self::blocking_client()?;
         let response = http
             .post(format!("{base_api_url}/api-keys"))
             .basic_auth(username.to_string(), Some(password.to_string()))
@@ -100,22 +146,12 @@ impl Client {
                     status: None,
                 }
             })?;
-        let http = reqwest::blocking::Client::builder()
-            .timeout(Duration::from_secs(30))
-            .build()
-            .map_err(|error| AppError::Internal(error.to_string()))?;
+        let http = Self::blocking_client()?;
         let response = http
             .get(format!("{base_api_url}/me"))
             .header("X-Auth-Token", api_token)
             .send()?;
-        let status = response.status();
-        if !status.is_success() {
-            return Err(AppError::from_status(status.as_u16()));
-        }
-        response
-            .json::<serde_json::Value>()
-            .map(|_| ())
-            .map_err(|error| AppError::Internal(error.to_string()))
+        Self::decode_response(response).map(|_: serde_json::Value| ())
     }
 
     /// Sends an authenticated PUT request with a JSON body.
@@ -133,19 +169,6 @@ impl Client {
             return Err(AppError::from_status(response.status().as_u16()));
         }
         Ok(())
-    }
-
-    fn decode_json<T>(&self, response: reqwest::blocking::Response) -> Result<T, AppError>
-    where
-        T: for<'de> serde::Deserialize<'de>,
-    {
-        let status = response.status();
-        if !status.is_success() {
-            return Err(AppError::from_status(status.as_u16()));
-        }
-        response
-            .json::<T>()
-            .map_err(|error| AppError::Internal(error.to_string()))
     }
 
     fn decode_response<T>(response: reqwest::blocking::Response) -> Result<T, AppError>
@@ -181,7 +204,7 @@ impl Client {
     /// Returns an ordered and filtered page of entries.
     pub fn entries(&self, query: EntryListQuery<'_>) -> Result<MinifluxEntries, AppError> {
         let mut query_parameters = vec![
-            ("status", query.status.as_query_value().to_string()),
+            ("status", query.status.query_value().to_string()),
             ("order", "published_at".to_string()),
             ("direction", "desc".to_string()),
             ("limit", query.limit.to_string()),
@@ -215,11 +238,7 @@ impl Client {
     }
 
     /// Changes read status or starred state for a batch of entries.
-    pub fn mark_entries(
-        &self,
-        entry_ids: &[i64],
-        operation: crate::cli::MarkOperation,
-    ) -> Result<(), AppError> {
+    pub fn mark_entries(&self, entry_ids: &[i64], operation: MarkKind) -> Result<(), AppError> {
         let body = operation.request_body(entry_ids);
         self.put_json("/entries", &body)
     }
@@ -235,25 +254,18 @@ impl Client {
     }
 }
 
-impl EntryStatusFilter {
-    fn as_query_value(self) -> &'static str {
-        match self {
-            Self::Unread => "unread",
-            Self::Read => "read",
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn operation_request_has_exact_contract() {
-        let body = crate::cli::MarkOperation::Read.request_body(&[1, 2]);
+        let body = MarkKind::Read.request_body(&[1, 2]);
         assert_eq!(
             body,
             serde_json::json!({"entry_ids": [1, 2], "status": "read"})
         );
-        let body = crate::cli::MarkOperation::Unsave.request_body(&[1]);
+        let body = MarkKind::Unsave.request_body(&[1]);
         assert_eq!(
             body,
             serde_json::json!({"entry_ids": [1], "starred": false})

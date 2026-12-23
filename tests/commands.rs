@@ -9,10 +9,7 @@ use miniflux_cli::execute;
 use serde_json::{json, Value};
 
 fn config(base_url: &str) -> Config {
-    Config {
-        base_api_url: format!("{base_url}/v1"),
-        api_token: "secret-token".to_string(),
-    }
+    Config::from_sources(base_url, "secret-token").unwrap()
 }
 
 fn cli(arguments: &[&str]) -> Cli {
@@ -506,6 +503,7 @@ fn auth_login_uses_basic_auth_and_saves_a_private_config() {
     );
     assert!(!stdout.contains(TEST_API_TOKEN));
     assert!(!stderr.contains("password"));
+    assert!(!stderr.contains(TEST_API_TOKEN));
 
     let request = server.request(0);
     assert_eq!(request.method, "POST");
@@ -564,14 +562,16 @@ fn auth_login_imports_existing_api_key_and_verifies_it() {
         json!({
             "data": {
                 "config_path": config_path.display().to_string(),
-                "api_key_id": 0,
-                "description": "",
-                "created_at": "",
+                "api_key_id": Value::Null,
+                "description": Value::Null,
+                "created_at": Value::Null,
                 "imported": true
             }
         })
     );
     assert!(!stdout.contains(TEST_API_TOKEN));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!stderr.contains(TEST_API_TOKEN));
 
     let request = server.request(0);
     assert_eq!(request.method, "GET");
@@ -582,12 +582,18 @@ fn auth_login_imports_existing_api_key_and_verifies_it() {
     let stored: Value =
         serde_json::from_str(&std::fs::read_to_string(&config_path).unwrap()).unwrap();
     assert_eq!(stored["version"], 1);
-    assert_eq!(stored["api_key_id"], 0);
+    assert_eq!(stored["api_key_id"], Value::Null);
     assert_eq!(stored["api_token"], TEST_API_TOKEN);
     assert!(stored["base_url"]
         .as_str()
         .unwrap()
         .starts_with(&server.base_url));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = config_path.metadata().unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
 }
 
 #[test]
@@ -617,6 +623,8 @@ fn auth_login_rejects_import_combinations_and_invalid_keys() {
         .unwrap()
         .contains("cannot be combined"));
     assert!(!stdout.contains(TEST_API_TOKEN));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!stderr.contains(TEST_API_TOKEN));
     assert!(!config_path.exists());
     assert_eq!(server.request_count(), 0);
 
@@ -648,7 +656,7 @@ fn auth_login_rejects_existing_config_without_force() {
         version: 1,
         base_url: "https://miniflux.example.org".to_string(),
         api_token: TEST_EXISTING_API_TOKEN.to_string(),
-        api_key_id: 1,
+        api_key_id: Some(1),
     }
     .write(Some(&config_path))
     .unwrap();
@@ -717,7 +725,7 @@ fn auth_logout_revokes_the_saved_key_and_removes_config() {
         version: 1,
         base_url: server.base_url.clone(),
         api_token: TEST_SAVED_API_TOKEN.to_string(),
-        api_key_id: 8,
+        api_key_id: Some(8),
     }
     .write(Some(&config_path))
     .unwrap();
@@ -756,7 +764,7 @@ fn auth_logout_succeeds_when_the_remote_key_is_already_revoked() {
         version: 1,
         base_url: server.base_url.clone(),
         api_token: TEST_SAVED_API_TOKEN.to_string(),
-        api_key_id: 8,
+        api_key_id: Some(8),
     }
     .write(Some(&config_path))
     .unwrap();
@@ -781,7 +789,7 @@ fn auth_logout_removes_imported_key_without_remote_request() {
         version: 1,
         base_url: server.base_url.clone(),
         api_token: TEST_SAVED_API_TOKEN.to_string(),
-        api_key_id: 0,
+        api_key_id: None,
     }
     .write(Some(&config_path))
     .unwrap();
@@ -798,7 +806,7 @@ fn auth_logout_removes_imported_key_without_remote_request() {
         json!({
             "data": {
                 "config_path": config_path.display().to_string(),
-                "api_key_id": 0,
+                "api_key_id": Value::Null,
                 "revoked": false
             }
         })
@@ -828,7 +836,7 @@ fn local_config_supplies_missing_environment_and_env_overrides_each_field() {
         version: 1,
         base_url: server.base_url.clone(),
         api_token: TEST_STORED_API_TOKEN.to_string(),
-        api_key_id: 1,
+        api_key_id: Some(1),
     }
     .write(Some(&config_path))
     .unwrap();
@@ -855,7 +863,7 @@ fn local_config_supplies_missing_environment_and_env_overrides_each_field() {
         version: 1,
         base_url: server.base_url.clone(),
         api_token: TEST_STORED_API_TOKEN.to_string(),
-        api_key_id: 1,
+        api_key_id: Some(1),
     }
     .write(Some(&config_path))
     .unwrap();

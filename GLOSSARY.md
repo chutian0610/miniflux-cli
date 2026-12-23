@@ -6,11 +6,11 @@
 
 ## API Key
 
-Miniflux 签发的长期访问凭据。`auth login` 通过用户名和密码换取一把新 key，并把 token 保存在本地 Auth Config 中。
+Miniflux 签发的长期访问凭据。`auth login` 可以通过用户名和密码换取一把新 key，也可以通过 `--api-key-stdin` 导入既有 key；token 都会保存在本地 Auth Config 中。CLI 创建的 key 保存 Miniflux 的 API-key ID，导入 key 的该 ID 是 `null`。
 
 ## Auth Config
 
-`auth login` 写入的本地 JSON 文件。它保存 Miniflux base URL、API token 和 API-key ID；`auth logout` 使用该 ID 撤销 key 并删除文件。环境变量优先于其中的同名字段。
+`auth login` 写入的本地 JSON 文件。它保存 Miniflux base URL、API token 和可选 API-key ID；`auth logout` 只能使用已知 ID 撤销 CLI 创建的 key。导入 key 的 ID 是 `null`，因此 logout 只删除本地文件。环境变量优先于其中的同名字段。
 
 ## Entry Content
 

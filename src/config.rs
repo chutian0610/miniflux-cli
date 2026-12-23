@@ -1,4 +1,4 @@
-//! Runtime credentials, private local configuration, and URL normalization.
+//! Runtime credentials, private local configuration, and ServerRoot validation.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
@@ -14,10 +14,22 @@ pub const CONFIG_VERSION: u8 = 1;
 /// Normalized in-memory credentials used for an authenticated request.
 #[derive(Debug, Clone)]
 pub struct Config {
-    /// Miniflux API base URL, including `/v1`.
-    pub base_api_url: String,
+    /// Validated Miniflux server root.
+    root: ServerRoot,
     /// API bearer-style token sent in the `X-Auth-Token` header.
-    pub api_token: String,
+    api_token: String,
+}
+
+impl Config {
+    /// Miniflux API base URL derived from the validated root.
+    pub fn base_api_url(&self) -> String {
+        self.root.base_api_url()
+    }
+
+    /// API bearer-style token sent in the `X-Auth-Token` header.
+    pub fn api_token(&self) -> &str {
+        &self.api_token
+    }
 }
 
 /// Versioned API-key state persisted outside the process.
@@ -29,10 +41,11 @@ pub struct StoredConfig {
     pub base_url: String,
     /// API token saved by login.
     pub api_token: String,
-    /// Miniflux API-key ID used for logout revocation.
+    /// Miniflux API-key ID used for logout revocation, when known.
     ///
-    /// `0` means an imported key whose remote ID is unknown.
-    pub api_key_id: i64,
+    /// `None` means an imported key whose remote ID is unknown.
+    #[serde(default)]
+    pub api_key_id: Option<i64>,
 }
 
 impl Config {
@@ -57,7 +70,7 @@ impl Config {
 
     /// Validates and normalizes credentials supplied directly by a caller.
     pub fn from_sources(base_url: &str, api_token: &str) -> Result<Self, AppError> {
-        let base_api_url = normalize_base_url(base_url)?;
+        let root = ServerRoot::parse(base_url)?;
         if api_token.is_empty() {
             return Err(AppError::Config(
                 "MINIFLUX_API_TOKEN must not be empty".to_string(),
@@ -69,7 +82,7 @@ impl Config {
             ));
         }
         Ok(Self {
-            base_api_url,
+            root,
             api_token: api_token.to_string(),
         })
     }
@@ -144,9 +157,12 @@ impl StoredConfig {
     }
 
     fn decode(contents: Vec<u8>) -> Result<Option<Self>, AppError> {
-        let config: Self = serde_json::from_slice(&contents).map_err(|_| {
+        let mut config: Self = serde_json::from_slice(&contents).map_err(|_| {
             AppError::Config("local config is not valid miniflux-cli JSON".to_string())
         })?;
+        if config.api_key_id == Some(0) {
+            config.api_key_id = None;
+        }
         config.validate()?;
         Ok(Some(config))
     }
@@ -158,7 +174,7 @@ impl StoredConfig {
                 self.version
             )));
         }
-        normalize_base_url(&self.base_url)?;
+        ServerRoot::parse(&self.base_url)?;
         if self.api_token.is_empty() {
             return Err(AppError::Config(
                 "local config API token is empty".to_string(),
@@ -169,9 +185,9 @@ impl StoredConfig {
                 "local config API token contains invalid HTTP header characters".to_string(),
             ));
         }
-        if self.api_key_id < 0 {
+        if self.api_key_id.is_some_and(|api_key_id| api_key_id <= 0) {
             return Err(AppError::Config(
-                "local config API key ID must not be negative".to_string(),
+                "local config API key ID must be positive or null".to_string(),
             ));
         }
         Ok(())
@@ -233,40 +249,57 @@ impl StoredConfig {
     }
 }
 
-/// Parses and validates a Miniflux server root URL.
-///
-/// Unlike [`normalize_base_url`], this does not append `/v1`.
-pub fn normalize_root_url(raw: &str) -> Result<reqwest::Url, AppError> {
-    let parsed = reqwest::Url::parse(raw)
-        .map_err(|error| AppError::Config(format!("MINIFLUX_BASE_URL is invalid: {error}")))?;
-    if parsed.scheme() != "http" && parsed.scheme() != "https" {
-        return Err(AppError::Config(
-            "MINIFLUX_BASE_URL must use http or https".to_string(),
-        ));
-    }
-    if parsed.query().is_some() || parsed.fragment().is_some() {
-        return Err(AppError::Config(
-            "MINIFLUX_BASE_URL must not contain a query or fragment".to_string(),
-        ));
-    }
-    if !parsed.username().is_empty() || parsed.password().is_some() {
-        return Err(AppError::Config(
-            "MINIFLUX_BASE_URL cannot contain credentials".to_string(),
-        ));
-    }
-    Ok(parsed)
+/// A validated Miniflux server root with derived serialization and REST views.
+#[derive(Debug, Clone)]
+pub struct ServerRoot {
+    root: reqwest::Url,
 }
 
-/// Normalizes a Miniflux server root URL and appends the `/v1` API prefix.
-pub fn normalize_base_url(raw: &str) -> Result<String, AppError> {
-    let mut normalized = normalize_root_url(raw)?;
-    let path = normalized.path().to_string();
-    normalized.set_path(path.trim_end_matches('/'));
-    normalized
-        .path_segments_mut()
-        .map_err(|_| AppError::Config("MINIFLUX_BASE_URL cannot be a base URL".to_string()))?
-        .push("v1");
-    Ok(normalized.to_string())
+impl ServerRoot {
+    /// Parses and validates a Miniflux server root URL.
+    pub fn parse(raw: &str) -> Result<Self, AppError> {
+        let root = reqwest::Url::parse(raw)
+            .map_err(|error| AppError::Config(format!("MINIFLUX_BASE_URL is invalid: {error}")))?;
+        if root.scheme() != "http" && root.scheme() != "https" {
+            return Err(AppError::Config(
+                "MINIFLUX_BASE_URL must use http or https".to_string(),
+            ));
+        }
+        if root.query().is_some() || root.fragment().is_some() {
+            return Err(AppError::Config(
+                "MINIFLUX_BASE_URL must not contain a query or fragment".to_string(),
+            ));
+        }
+        if !root.username().is_empty() || root.password().is_some() {
+            return Err(AppError::Config(
+                "MINIFLUX_BASE_URL cannot contain credentials".to_string(),
+            ));
+        }
+        Ok(Self { root })
+    }
+
+    /// The stable server root stored in Auth Config.
+    pub fn root_url(&self) -> String {
+        self.trimmed_root().to_string()
+    }
+
+    /// The Miniflux REST base URL derived from the same root.
+    pub fn base_api_url(&self) -> String {
+        let mut root = self.trimmed_root();
+        root.path_segments_mut()
+            .map(|mut segments| {
+                segments.push("v1");
+            })
+            .expect("a parsed URL always accepts path segments");
+        root.to_string()
+    }
+
+    fn trimmed_root(&self) -> reqwest::Url {
+        let mut root = self.root.clone();
+        let path = root.path().to_string();
+        root.set_path(path.trim_end_matches('/'));
+        root
+    }
 }
 
 #[cfg(test)]
@@ -276,21 +309,31 @@ mod tests {
     #[test]
     fn appends_v1_and_removes_trailing_slash() {
         assert_eq!(
-            normalize_base_url("https://miniflux.example.org").unwrap(),
+            ServerRoot::parse("https://miniflux.example.org")
+                .unwrap()
+                .base_api_url(),
             "https://miniflux.example.org/v1"
         );
         assert_eq!(
-            normalize_base_url("https://example.org/miniflux/").unwrap(),
+            ServerRoot::parse("https://example.org/miniflux/")
+                .unwrap()
+                .base_api_url(),
             "https://example.org/miniflux/v1"
+        );
+        assert_eq!(
+            ServerRoot::parse("https://example.org/miniflux/")
+                .unwrap()
+                .root_url(),
+            "https://example.org/miniflux"
         );
     }
 
     #[test]
     fn rejects_invalid_base_urls() {
-        assert!(normalize_base_url("ftp://example.org").is_err());
-        assert!(normalize_base_url("https://example.org/miniflux?x=1").is_err());
-        assert!(normalize_base_url("https://example.org/#reader").is_err());
-        assert!(normalize_base_url("https://alice@example.org").is_err());
+        assert!(ServerRoot::parse("ftp://example.org").is_err());
+        assert!(ServerRoot::parse("https://example.org/miniflux?x=1").is_err());
+        assert!(ServerRoot::parse("https://example.org/#reader").is_err());
+        assert!(ServerRoot::parse("https://alice@example.org").is_err());
     }
 
     #[test]
@@ -299,7 +342,7 @@ mod tests {
             version: CONFIG_VERSION,
             base_url: "https://miniflux.example.org".to_string(),
             api_token: "stored-api-token".to_string(),
-            api_key_id: 8,
+            api_key_id: Some(8),
         };
         let value = serde_json::to_value(&config).unwrap();
         assert_eq!(
@@ -311,5 +354,18 @@ mod tests {
                 "api_key_id": 8
             })
         );
+    }
+
+    #[test]
+    fn normalizes_the_v0_2_0_unknown_id_sentinel_to_null() {
+        let contents = serde_json::to_vec(&serde_json::json!({
+            "version": 1,
+            "base_url": "https://miniflux.example.org",
+            "api_token": "stored-api-token",
+            "api_key_id": 0
+        }))
+        .unwrap();
+        let config = StoredConfig::decode(contents).unwrap().unwrap();
+        assert_eq!(config.api_key_id, None);
     }
 }
