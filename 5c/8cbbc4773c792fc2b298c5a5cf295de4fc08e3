@@ -1,0 +1,50 @@
+src/config.rs
+  s_66b5ce5dc5d93a::t_e9814f2130db19 458-468
+  s_66b5ce5dc5d93a::t_adfcc7983b4c6e 7,58-61,63-74,76,101-123
+  s_66b5ce5dc5d93a::t_de776be92b3189 62,84-98
+  s_66b5ce5dc5d93a::t_1f3ee2f81c9d1c 124-125,251
+  s_66b5ce5dc5d93a::t_efa0225e55ec6e 37,51,56-57,75,77,128-134,138-141
+  s_66b5ce5dc5d93a::t_6589aa7e1f6a16 52-55,78-81,83,99-100,126-127
+  s_66b5ce5dc5d93a::t_0d84c9ad45a77f 82
+  s_66b5ce5dc5d93a::t_0e5421148df726 135-137
+src/cli.rs
+  s_66b5ce5dc5d93a::t_9e06491fd08900 268-269,275-276
+tests/commands.rs
+  s_66b5ce5dc5d93a::t_9e06491fd08900 566-567,648-649
+docs/adr/0004-local-api-key-config.md
+  s_66b5ce5dc5d93a::t_9e06491fd08900 7
+src/auth.rs
+  s_66b5ce5dc5d93a::t_9e06491fd08900 187-188
+README.md
+  s_66b5ce5dc5d93a::t_9e06491fd08900 135
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "5c8cbbc4773c792fc2b298c5a5cf295de4fc08e3",
+  "prompts": {},
+  "sessions": {
+    "s_66b5ce5dc5d93a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29da6-34a4-7652-9a8c-24d68d00474d",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "chumin.ct <chumin.ct@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0d84c9ad45a77f": 83,
+    "t_0e5421148df726": 83,
+    "t_11d57f16f138cf": 83,
+    "t_1f3ee2f81c9d1c": 83,
+    "t_28b1476d66f14c": 83,
+    "t_5795de7f4a12f1": 83,
+    "t_6589aa7e1f6a16": 83,
+    "t_9e06491fd08900": 83,
+    "t_adfcc7983b4c6e": 83,
+    "t_de776be92b3189": 83,
+    "t_e9814f2130db19": 83,
+    "t_efa0225e55ec6e": 83
+  }
+}
