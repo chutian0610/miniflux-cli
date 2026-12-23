@@ -2,13 +2,13 @@
 
 [![crates.io](https://img.shields.io/crates/v/miniflux-cli.svg)][crates]
 [![docs.rs](https://docs.rs/miniflux-cli/badge.svg)][docs]
-[![CI](https://github.com/victorchu0610/miniflux-cli/actions/workflows/ci.yml/badge.svg)][ci]
+[![CI](https://github.com/chutian0610/miniflux-cli/actions/workflows/ci.yml/badge.svg)][ci]
 
 A JSON-first Rust CLI for reading Miniflux entries and explicitly changing their read or saved state. It is designed for people, scripts, and AI agents that need a compact and predictable stdout contract.
 
 [crates]: https://crates.io/crates/miniflux-cli
 [docs]: https://docs.rs/miniflux-cli
-[ci]: https://github.com/victorchu0610/miniflux-cli/actions/workflows/ci.yml
+[ci]: https://github.com/chutian0610/miniflux-cli/actions/workflows/ci.yml
 
 ## Install
 
@@ -28,14 +28,14 @@ macOS and Linux:
 
 ```sh
 curl --proto '=https' --tlsv1.2 -LsSf \
-  https://github.com/victorchu0610/miniflux-cli/releases/latest/download/miniflux-cli-installer.sh |
+  https://github.com/chutian0610/miniflux-cli/releases/latest/download/miniflux-cli-installer.sh |
   sh
 ```
 
 Windows PowerShell:
 
 ```powershell
-powershell -ExecutionPolicy ByPass -c "irm https://github.com/victorchu0610/miniflux-cli/releases/latest/download/miniflux-cli-installer.ps1 | iex"
+powershell -ExecutionPolicy ByPass -c "irm https://github.com/chutian0610/miniflux-cli/releases/latest/download/miniflux-cli-installer.ps1 | iex"
 ```
 
 The Release page also contains archives for:
@@ -55,17 +55,8 @@ cargo install --locked --path .
 Or install a Git tag directly:
 
 ```sh
-cargo install --locked --git https://github.com/victorchu0610/miniflux-cli --tag v0.1.1
+cargo install --locked --git https://github.com/chutian0610/miniflux-cli --tag v0.1.1
 ```
-
-### Package-manager status
-
-| Channel | Status | Notes |
-| --- | --- | --- |
-| crates.io | Available | Recommended normal installation channel. |
-| GitHub release archives | Available | Prebuilt for common Linux, macOS, and Windows targets. |
-| Local checkout or Git tag | Available | Useful for development and testing. |
-| Homebrew, AUR, Nix, Scoop, WinGet, deb, rpm | Not packaged | Contributions can build on the existing release assets and checksums. |
 
 ## Documentation
 
