@@ -1,0 +1,30 @@
+.github/workflows/ci.yml
+  s_66b5ce5dc5d93a::t_fd999f0390e04d 17-26
+docs/agents/release.md
+  s_66b5ce5dc5d93a::t_fd999f0390e04d 1-13
+AGENTS.md
+  s_66b5ce5dc5d93a::t_fd999f0390e04d 21-24
+scripts/check-release
+  s_66b5ce5dc5d93a::t_fd999f0390e04d 1-15,18-24,27-35
+  s_66b5ce5dc5d93a::t_6427e020b9e1f0 16-17,25-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "e35efffbf3926f25ed06fb56912e706714409899",
+  "prompts": {},
+  "sessions": {
+    "s_66b5ce5dc5d93a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29da6-34a4-7652-9a8c-24d68d00474d",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "chumin.ct <chumin.ct@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_6427e020b9e1f0": 84,
+    "t_fd999f0390e04d": 84
+  }
+}
