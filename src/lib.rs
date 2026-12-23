@@ -8,8 +8,8 @@ pub mod text;
 
 use crate::api::{Client, EntryListQuery};
 use crate::cli::{
-    CategoriesCommand, Command, EntriesCommand, EntryListOutput, EntryOutput, FetchedContentOutput,
-    MarkOperation, PaginationOutput, SuccessEnvelope,
+    CategoriesCommand, Command, CommandOutput, EntriesCommand, EntryListOutput, EntryOutput,
+    FetchedContentOutput, MarkOperation, PaginationOutput, SuccessEnvelope,
 };
 use crate::config::Config;
 use crate::error::AppError;
@@ -20,14 +20,14 @@ pub fn execute(
     config: &Config,
     command: &Command,
     needs_browser_threshold: usize,
-) -> Result<serde_json::Value, AppError> {
+) -> Result<CommandOutput, AppError> {
     let client = Client::new(config)?;
     let data = match command {
         Command::Categories {
             command: CategoriesCommand::List,
-        } => json_value(SuccessEnvelope {
-            data: json_value(categories(&client)?)?,
-        })?,
+        } => CommandOutput::Categories(SuccessEnvelope {
+            data: categories(&client)?,
+        }),
         Command::Entries { command } => match command {
             EntriesCommand::List {
                 category_id,
@@ -47,36 +47,31 @@ pub fn execute(
                     limit: *limit,
                     offset: *offset,
                 })?;
-                json_value(entry_list(
+                CommandOutput::EntryList(entry_list(
                     entries,
                     *limit,
                     *offset,
                     needs_browser_threshold,
-                )?)?
+                )?)
             }
             EntriesCommand::Get {
                 entry_id,
                 include_html,
             } => {
                 let entry = client.entry(*entry_id)?;
-                json_value(SuccessEnvelope {
-                    data: json_value(entry_output(
+                CommandOutput::Entry(SuccessEnvelope {
+                    data: entry_output(
                         &entry,
                         EntryProjection::full(needs_browser_threshold, *include_html),
-                    )?)?,
-                })?
+                    )?,
+                })
             }
             EntriesCommand::FetchContent {
                 entry_id,
                 include_html,
-            } => json_value(SuccessEnvelope {
-                data: json_value(fetch_content(
-                    &client,
-                    *entry_id,
-                    needs_browser_threshold,
-                    *include_html,
-                )?)?,
-            })?,
+            } => CommandOutput::FetchedContent(SuccessEnvelope {
+                data: fetch_content(&client, *entry_id, needs_browser_threshold, *include_html)?,
+            }),
             EntriesCommand::Read { .. }
             | EntriesCommand::Unread { .. }
             | EntriesCommand::Save { .. }
@@ -90,17 +85,13 @@ pub fn execute(
                     });
                 }
                 client.mark_entries(&entry_ids, operation)?;
-                json_value(SuccessEnvelope {
+                CommandOutput::Mark(SuccessEnvelope {
                     data: operation.output(&entry_ids),
-                })?
+                })
             }
         },
     };
     Ok(data)
-}
-
-fn json_value<T: serde::Serialize>(value: T) -> Result<serde_json::Value, AppError> {
-    serde_json::to_value(value).map_err(|error| AppError::Internal(error.to_string()))
 }
 
 #[derive(Debug, Clone, Copy)]

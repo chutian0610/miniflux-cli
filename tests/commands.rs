@@ -37,6 +37,18 @@ fn entry_json(content: &str) -> Value {
     })
 }
 
+fn binary(arguments: &[&str], server: &MockServer) -> (std::process::Output, Value) {
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_miniflux-cli"))
+        .args(arguments)
+        .env("MINIFLUX_BASE_URL", &server.base_url)
+        .env("MINIFLUX_API_TOKEN", "secret-token")
+        .output()
+        .expect("run compiled CLI");
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    let value: Value = serde_json::from_str(&stdout).expect("valid JSON stdout");
+    (output, value)
+}
+
 #[test]
 fn categories_list_uses_counts_and_projects_the_contract() {
     let server = MockServer::start(vec![MockResponse::json(
@@ -44,7 +56,9 @@ fn categories_list_uses_counts_and_projects_the_contract() {
         json!([{"id": 1, "title": "News", "feed_count": 3, "total_unread": 12}]),
     )]);
     let parsed = cli(&["categories", "list"]);
-    let result = execute(&config(&server.base_url), &parsed.command, 120).unwrap();
+    let result =
+        serde_json::to_value(execute(&config(&server.base_url), &parsed.command, 120).unwrap())
+            .unwrap();
 
     let request = server.request(0);
     assert_eq!(request.method, "GET");
@@ -68,7 +82,9 @@ fn entries_list_sends_defaults_and_truncates_body_text() {
         }),
     )]);
     let parsed = cli(&["entries", "list"]);
-    let result = execute(&config(&server.base_url), &parsed.command, 120).unwrap();
+    let result =
+        serde_json::to_value(execute(&config(&server.base_url), &parsed.command, 120).unwrap())
+            .unwrap();
 
     let request = server.request(0);
     let query = query_values(&request.query);
@@ -106,7 +122,9 @@ fn entries_get_controls_html_presence() {
         entry_json("<p>hello&nbsp;world</p>"),
     )]);
     let parsed = cli(&["entries", "get", "42"]);
-    let result = execute(&config(&server.base_url), &parsed.command, 120).unwrap();
+    let result =
+        serde_json::to_value(execute(&config(&server.base_url), &parsed.command, 120).unwrap())
+            .unwrap();
     let entry = &result["data"];
     assert_eq!(entry["body_text"], "hello world");
     assert_eq!(entry["body_text_truncated"], false);
@@ -115,7 +133,9 @@ fn entries_get_controls_html_presence() {
 
     let server = MockServer::start(vec![MockResponse::json(200, entry_json("<p>hello</p>"))]);
     let parsed = cli(&["entries", "get", "42", "--include-html"]);
-    let result = execute(&config(&server.base_url), &parsed.command, 120).unwrap();
+    let result =
+        serde_json::to_value(execute(&config(&server.base_url), &parsed.command, 120).unwrap())
+            .unwrap();
     assert_eq!(result["data"]["content_html"], "<p>hello</p>");
 }
 
@@ -130,7 +150,9 @@ fn fetch_content_reads_entry_then_fetches_without_saving() {
         ),
     ]);
     let parsed = cli(&["entries", "fetch-content", "42"]);
-    let result = execute(&config(&server.base_url), &parsed.command, 120).unwrap();
+    let result =
+        serde_json::to_value(execute(&config(&server.base_url), &parsed.command, 120).unwrap())
+            .unwrap();
 
     assert_eq!(server.request(0).path, "/v1/entries/42");
     let fetched_request = server.request(1);
@@ -150,7 +172,9 @@ fn fetch_content_reads_entry_then_fetches_without_saving() {
 fn read_sends_one_batch_request_and_returns_exact_ids() {
     let server = MockServer::start(vec![MockResponse::no_content()]);
     let parsed = cli(&["entries", "read", "1", "2"]);
-    let result = execute(&config(&server.base_url), &parsed.command, 120).unwrap();
+    let result =
+        serde_json::to_value(execute(&config(&server.base_url), &parsed.command, 120).unwrap())
+            .unwrap();
 
     let request = server.request(0);
     assert_eq!(request.method, "PUT");
@@ -185,7 +209,9 @@ fn remaining_mark_commands_send_one_batch_request_each() {
     for (arguments, expected_body, expected_output) in cases {
         let server = MockServer::start(vec![MockResponse::no_content()]);
         let parsed = cli(&arguments);
-        let result = execute(&config(&server.base_url), &parsed.command, 120).unwrap();
+        let result =
+            serde_json::to_value(execute(&config(&server.base_url), &parsed.command, 120).unwrap())
+                .unwrap();
         let request = server.request(0);
 
         assert_eq!(request.method, "PUT");
@@ -281,33 +307,117 @@ fn binary_redacts_api_token_in_success_output() {
 }
 
 #[test]
-fn binary_entries_list_prints_the_top_level_list_envelope() {
-    let server = MockServer::start(vec![MockResponse::json(
-        200,
-        json!({"total": 0, "entries": []}),
-    )]);
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_miniflux-cli"))
-        .args(["entries", "list"])
-        .env("MINIFLUX_BASE_URL", &server.base_url)
-        .env("MINIFLUX_API_TOKEN", "secret-token")
-        .output()
-        .unwrap();
-    let stdout = String::from_utf8(output.stdout).unwrap();
+fn binary_success_commands_print_the_process_contract() {
+    let cases: Vec<(&str, Vec<&str>, Vec<MockResponse>, Value)> = vec![
+        (
+            "categories list",
+            vec!["categories", "list"],
+            vec![MockResponse::json(
+                200,
+                json!([{"id": 1, "title": "News", "feed_count": 3, "total_unread": 12}]),
+            )],
+            json!({"data": [{"id": 1, "title": "News", "feed_count": 3, "total_unread": 12}]}),
+        ),
+        (
+            "entries list",
+            vec!["entries", "list"],
+            vec![MockResponse::json(200, json!({"total": 0, "entries": []}))],
+            json!({
+                "data": [],
+                "pagination": {
+                    "limit": 20,
+                    "offset": 0,
+                    "total": 0,
+                    "has_more": false
+                }
+            }),
+        ),
+        (
+            "entries get",
+            vec!["entries", "get", "42"],
+            vec![MockResponse::json(200, entry_json("<p>hello</p>"))],
+            json!({
+                "data": {
+                    "id": 42,
+                    "feed_id": 7,
+                    "category_id": 2,
+                    "title": "Example article",
+                    "author": "Alice",
+                    "published_at": "2026-12-01T10:00:00Z",
+                    "original_url": "https://example.org/article",
+                    "comments_url": "https://example.org/article#comments",
+                    "status": "unread",
+                    "starred": false,
+                    "reading_time": 4,
+                    "feed_title": "Example Feed",
+                    "body_text": "hello",
+                    "body_text_truncated": false,
+                    "needs_browser": true
+                }
+            }),
+        ),
+        (
+            "entries fetch-content",
+            vec!["entries", "fetch-content", "42"],
+            vec![
+                MockResponse::json(200, entry_json("<p>saved</p>")),
+                MockResponse::json(200, json!({"content": "<p>fresh</p>", "reading_time": 7})),
+            ],
+            json!({
+                "data": {
+                    "id": 42,
+                    "original_url": "https://example.org/article",
+                    "body_text": "fresh",
+                    "body_text_truncated": false,
+                    "needs_browser": true,
+                    "reading_time": 7
+                }
+            }),
+        ),
+        (
+            "entries read",
+            vec!["entries", "read", "1", "2"],
+            vec![MockResponse::no_content()],
+            json!({"data": {"ids": [1, 2], "status": "read"}}),
+        ),
+        (
+            "entries unread",
+            vec!["entries", "unread", "1", "2"],
+            vec![MockResponse::no_content()],
+            json!({"data": {"ids": [1, 2], "status": "unread"}}),
+        ),
+        (
+            "entries save",
+            vec!["entries", "save", "1", "2"],
+            vec![MockResponse::no_content()],
+            json!({"data": {"ids": [1, 2], "starred": true}}),
+        ),
+        (
+            "entries unsave",
+            vec!["entries", "unsave", "1", "2"],
+            vec![MockResponse::no_content()],
+            json!({"data": {"ids": [1, 2], "starred": false}}),
+        ),
+    ];
 
-    assert_eq!(output.status.code(), Some(0));
-    let envelope: Value = serde_json::from_str(&stdout).unwrap();
-    assert_eq!(
-        envelope,
-        json!({
-            "data": [],
-            "pagination": {
-                "limit": 20,
-                "offset": 0,
-                "total": 0,
-                "has_more": false
-            }
-        })
-    );
+    for (name, arguments, responses, expected) in cases {
+        let server = MockServer::start(responses);
+        let (output, value) = binary(&arguments, &server);
+
+        assert_eq!(
+            output.status.code(),
+            Some(0),
+            "{name} exited {:?}: {}",
+            output.status.code(),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(
+            output.stderr.is_empty(),
+            "{name} wrote human diagnostics on success: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(value, expected, "{name} stdout contract");
+    }
 }
 
 #[test]

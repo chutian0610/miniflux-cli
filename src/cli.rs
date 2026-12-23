@@ -85,6 +85,36 @@ pub struct SuccessEnvelope<T> {
     pub data: T,
 }
 
+#[derive(Debug)]
+pub enum CommandOutput {
+    EntryList(EntryListOutput),
+    Categories(SuccessEnvelope<Vec<CategoryOutput>>),
+    Entry(SuccessEnvelope<EntryOutput>),
+    FetchedContent(SuccessEnvelope<FetchedContentOutput>),
+    Mark(SuccessEnvelope<MarkOutput>),
+}
+
+impl CommandOutput {
+    pub fn to_json(&self) -> Result<serde_json::Value, serde_json::Error> {
+        serde_json::to_value(self)
+    }
+}
+
+impl serde::Serialize for CommandOutput {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match self {
+            Self::EntryList(output) => output.serialize(serializer),
+            Self::Categories(output) => output.serialize(serializer),
+            Self::Entry(output) => output.serialize(serializer),
+            Self::FetchedContent(output) => output.serialize(serializer),
+            Self::Mark(output) => output.serialize(serializer),
+        }
+    }
+}
+
 #[derive(Debug, Serialize)]
 pub struct ErrorEnvelope {
     pub data: Option<serde_json::Value>,

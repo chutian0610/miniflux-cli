@@ -43,10 +43,13 @@ fn run(cli: Cli) -> Result<(), AppError> {
     }
     let config = Config::from_env()?;
     let threshold = cli.needs_browser_threshold as usize;
-    let mut result = execute(&config, &cli.command, threshold)?;
-    redact_json(&mut result, &config.api_token);
-    let json =
-        serde_json::to_string(&result).map_err(|error| AppError::Internal(error.to_string()))?;
+    let result = execute(&config, &cli.command, threshold)?;
+    let mut json_value = result
+        .to_json()
+        .map_err(|error| AppError::Internal(error.to_string()))?;
+    redact_json(&mut json_value, &config.api_token);
+    let json = serde_json::to_string(&json_value)
+        .map_err(|error| AppError::Internal(error.to_string()))?;
     println!("{}", redact(&json, &config.api_token));
     Ok(())
 }

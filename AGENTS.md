@@ -13,3 +13,11 @@ Default five-role triage vocabulary. See `docs/agents/triage-labels.md`.
 ### Domain docs
 
 Single-context layout with root `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.md`.
+
+### Repository checks
+
+Run `./scripts/check` for the same fmt, clippy, and test gate used by CI.
+
+### Real API integration
+
+Before real Miniflux API commands or smoke tests, see `docs/agents/integration.md`.

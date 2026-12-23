@@ -46,7 +46,5 @@ Successful commands print one JSON document to stdout. Failed commands print a s
 ## Development
 
 ```sh
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test --all-targets
+./scripts/check
 ```
