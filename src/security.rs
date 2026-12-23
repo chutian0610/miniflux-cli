@@ -1,5 +1,8 @@
+//! Helpers for removing API secrets from rendered output.
+
 use serde_json::Value;
 
+/// Replaces every occurrence of a secret before values are rendered or logged.
 pub fn redact_string(value: &str, secret: &str) -> String {
     if secret.is_empty() {
         value.to_string()
@@ -8,6 +11,7 @@ pub fn redact_string(value: &str, secret: &str) -> String {
     }
 }
 
+/// Recursively replaces the secret in every JSON string value.
 pub fn redact_json(value: &mut Value, secret: &str) {
     match value {
         Value::String(text) => *text = redact_string(text, secret),

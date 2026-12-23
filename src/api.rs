@@ -1,3 +1,5 @@
+//! Blocking, typed access to the Miniflux API.
+
 use std::time::Duration;
 
 use crate::cli::EntryStatusFilter;
@@ -8,24 +10,36 @@ use crate::models::{
     MinifluxFetchedContent,
 };
 
+/// A blocking HTTP client bound to one Miniflux API base URL and token.
 pub struct Client {
     http: reqwest::blocking::Client,
     base_api_url: String,
     api_token: String,
 }
 
+/// Parameters accepted by Miniflux's entry-list endpoint.
+///
+/// The CLI always orders entries by newest publication date.
 #[derive(Debug, Clone)]
 pub struct EntryListQuery<'a> {
+    /// Restrict results to this Miniflux category.
     pub category_id: Option<i64>,
+    /// Restrict results to this Miniflux feed.
     pub feed_id: Option<i64>,
+    /// Miniflux full-text search expression.
     pub search: Option<&'a str>,
+    /// Explicit entry-status filter.
     pub status: EntryStatusFilter,
+    /// Whether only starred entries are returned.
     pub starred: bool,
+    /// Maximum number of entries requested.
     pub limit: u64,
+    /// Number of entries to skip.
     pub offset: u64,
 }
 
 impl Client {
+    /// Creates a client from normalized configuration values.
     pub fn new(config: &Config) -> Result<Self, AppError> {
         Ok(Self {
             http: reqwest::blocking::Client::builder()
@@ -37,6 +51,7 @@ impl Client {
         })
     }
 
+    /// Sends an authenticated GET request and decodes a JSON response.
     pub fn get_json<T>(&self, path: &str, query: &[(&str, String)]) -> Result<T, AppError>
     where
         T: for<'de> serde::Deserialize<'de>,
@@ -52,6 +67,10 @@ impl Client {
         self.decode_json(response)
     }
 
+    /// Creates a Miniflux API key by using basic authentication.
+    ///
+    /// This is the only method that uses username/password authentication
+    /// rather than an existing API token.
     pub fn create_api_key(
         base_api_url: &str,
         username: &str,
@@ -72,6 +91,7 @@ impl Client {
         Self::decode_response(response)
     }
 
+    /// Sends an authenticated PUT request with a JSON body.
     pub fn put_json<B>(&self, path: &str, body: &B) -> Result<(), AppError>
     where
         B: serde::Serialize,
@@ -126,10 +146,12 @@ impl Client {
         Ok(format!("{}{}", self.base_api_url, path))
     }
 
+    /// Returns categories, including feed and unread counts.
     pub fn categories(&self) -> Result<Vec<MinifluxCategory>, AppError> {
         self.get_json("/categories", &[("counts", "true".to_string())])
     }
 
+    /// Returns an ordered and filtered page of entries.
     pub fn entries(&self, query: EntryListQuery<'_>) -> Result<MinifluxEntries, AppError> {
         let mut query_parameters = vec![
             ("status", query.status.as_query_value().to_string()),
@@ -153,14 +175,19 @@ impl Client {
         self.get_json("/entries", &query_parameters)
     }
 
+    /// Returns one entry without changing its read status.
     pub fn entry(&self, entry_id: i64) -> Result<MinifluxEntry, AppError> {
         self.get_json(&format!("/entries/{entry_id}"), &[])
     }
 
+    /// Returns content fetched from an entry's original page.
+    ///
+    /// Miniflux does not persist this fetched content as the entry content.
     pub fn fetched_content(&self, entry_id: i64) -> Result<MinifluxFetchedContent, AppError> {
         self.get_json(&format!("/entries/{entry_id}/fetch-content"), &[])
     }
 
+    /// Changes read status or starred state for a batch of entries.
     pub fn mark_entries(
         &self,
         entry_ids: &[i64],
@@ -170,6 +197,7 @@ impl Client {
         self.put_json("/entries", &body)
     }
 
+    /// Deletes the API key with the supplied Miniflux ID.
     pub fn delete_api_key(&self, api_key_id: i64) -> Result<(), AppError> {
         let response = self
             .http

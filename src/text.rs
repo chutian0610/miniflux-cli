@@ -1,11 +1,15 @@
+//! Utilities for converting and truncating entry content.
+
 use crate::error::AppError;
 
+/// Renders HTML as normalized single-line plain text.
 pub fn normalize_body_text(html: &str) -> Result<String, AppError> {
     let rendered = html2text::from_read(html.as_bytes(), usize::MAX)
         .map_err(|error| AppError::Internal(error.to_string()))?;
     Ok(rendered.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 
+/// Truncates by Unicode scalar values and reports whether content was cut.
 pub fn truncate_by_unicode_scalars(text: &str, max_chars: usize) -> (String, bool) {
     let mut char_count = 0;
     let mut end_offset = text.len();
@@ -23,6 +27,7 @@ pub fn truncate_by_unicode_scalars(text: &str, max_chars: usize) -> (String, boo
     )
 }
 
+/// Reports whether plain text is shorter than the browser-fetch threshold.
 pub fn needs_browser(text: &str, threshold: usize) -> bool {
     text.chars().count() < threshold
 }

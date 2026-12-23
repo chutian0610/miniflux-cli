@@ -1,3 +1,20 @@
+#![warn(missing_docs)]
+#![warn(rustdoc::broken_intra_doc_links)]
+
+//! JSON-first application logic for the Miniflux CLI.
+//!
+//! The binary in this crate is the primary interface. It parses command-line
+//! input with [`cli::Cli`], loads a [`config::Config`], and delegates reads and
+//! writes to [`execute`].
+//!
+//! [`execute`] handles category and entry commands. Authentication is handled
+//! by [`auth::login`] and [`auth::logout`] because it creates or removes local
+//! configuration rather than requiring an existing one.
+//!
+//! Successful command data is represented by [`cli::CommandOutput`] and uses a
+//! `{"data": ...}` envelope. Failures are represented by [`error::AppError`]
+//! and render through a stable error payload.
+
 pub mod api;
 pub mod auth;
 pub mod cli;
@@ -17,6 +34,12 @@ use crate::error::AppError;
 use crate::models::{MinifluxCategory, MinifluxEntry};
 use crate::text::{needs_browser, normalize_body_text, truncate_by_unicode_scalars};
 
+/// Executes one authenticated category or entry command.
+///
+/// Authentication commands are rejected here; the binary handles them before
+/// loading a regular [`Config`].
+///
+/// `needs_browser_threshold` is measured in Unicode scalar values.
 pub fn execute(
     config: &Config,
     command: &Command,

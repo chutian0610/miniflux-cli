@@ -1,3 +1,5 @@
+//! Command-line model, subcommands, and serializable output contracts.
+
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
@@ -11,6 +13,7 @@ use serde::Serialize;
     long_about = "A JSON-first Miniflux CLI for AI readers.\n\nSuccessful commands write one JSON document to stdout. Failed commands write a stable JSON error to stdout and a human diagnostic to stderr. Reading an Entry never changes Read Status.",
     after_help = "MINIFLUX_BASE_URL and MINIFLUX_API_TOKEN override the local auth config when set."
 )]
+/// Parsed top-level command-line interface.
 pub struct Cli {
     /// Minimum Body Text length in Unicode scalar values before browser fallback is suggested.
     #[arg(
@@ -21,29 +24,35 @@ pub struct Cli {
     )]
     pub needs_browser_threshold: u32,
 
+    /// Selected top-level command.
     #[command(subcommand)]
     pub command: Command,
 }
 
+/// Top-level command families supported by the CLI.
 #[derive(Debug, Subcommand)]
 pub enum Command {
     /// Authenticate this machine and manage its local API-key config.
     Auth {
+        /// Authentication subcommand.
         #[command(subcommand)]
         command: AuthCommand,
     },
     /// Work with Miniflux categories.
     Categories {
+        /// Category subcommand.
         #[command(subcommand)]
         command: CategoriesCommand,
     },
     /// Read Entries or change their explicit state.
     Entries {
+        /// Entry subcommand.
         #[command(subcommand)]
         command: EntriesCommand,
     },
 }
 
+/// Authentication subcommands.
 #[derive(Debug, Subcommand)]
 pub enum AuthCommand {
     /// Create a Miniflux API key and save it in a private local config.
@@ -75,18 +84,23 @@ pub enum AuthCommand {
     },
 }
 
+/// Category subcommands.
 #[derive(Debug, Subcommand)]
 pub enum CategoriesCommand {
     /// List categories with feed and unread counts.
     List,
 }
 
+/// Entry status filter accepted by Miniflux list requests.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum EntryStatusFilter {
+    /// Entries that have not been read.
     Unread,
+    /// Entries that have been read.
     Read,
 }
 
+/// Entry read, fetch, and state-change subcommands.
 #[derive(Debug, Subcommand)]
 pub enum EntriesCommand {
     /// List Entries ordered by newest published date.
@@ -157,22 +171,33 @@ pub enum EntriesCommand {
 }
 
 #[derive(Debug, Serialize)]
+/// Stable success envelope containing command-specific data.
 pub struct SuccessEnvelope<T> {
+    /// Command-specific success payload.
     pub data: T,
 }
 
+/// Any successful command output as a serializable Rust value.
 #[derive(Debug)]
 pub enum CommandOutput {
+    /// Result of an authentication login.
     Login(SuccessEnvelope<LoginOutput>),
+    /// Result of an authentication logout.
     Logout(SuccessEnvelope<LogoutOutput>),
+    /// Result of an entry-list request.
     EntryList(EntryListOutput),
+    /// Result of a category-list request.
     Categories(SuccessEnvelope<Vec<CategoryOutput>>),
+    /// Result of an entry-get request.
     Entry(SuccessEnvelope<EntryOutput>),
+    /// Result of an original-content fetch.
     FetchedContent(SuccessEnvelope<FetchedContentOutput>),
+    /// Result of a batch state change.
     Mark(SuccessEnvelope<MarkOutput>),
 }
 
 impl CommandOutput {
+    /// Converts the typed output into the JSON value written to stdout.
     pub fn to_json(&self) -> Result<serde_json::Value, serde_json::Error> {
         serde_json::to_value(self)
     }
@@ -195,102 +220,165 @@ impl serde::Serialize for CommandOutput {
     }
 }
 
+/// Stable error envelope written to stdout when a command fails.
 #[derive(Debug, Serialize)]
 pub struct ErrorEnvelope {
+    /// Always `None`; retained for symmetry with success envelopes.
     pub data: Option<serde_json::Value>,
+    /// Machine-readable error details.
     pub error: crate::error::ErrorPayload,
 }
 
+/// One category projected for CLI output.
 #[derive(Debug, Serialize)]
 pub struct CategoryOutput {
+    /// Miniflux category ID.
     pub id: i64,
+    /// Category title.
     pub title: String,
+    /// Number of feeds in the category.
     pub feed_count: i64,
+    /// Number of unread entries across the category.
     pub total_unread: i64,
 }
 
+/// Result payload for a successful login.
 #[derive(Debug, Serialize)]
 pub struct LoginOutput {
+    /// Path where the private configuration was written.
     pub config_path: String,
+    /// Miniflux API-key ID.
     pub api_key_id: i64,
+    /// Description stored with the API key.
     pub description: String,
+    /// Miniflux-provided creation timestamp.
     pub created_at: String,
 }
 
+/// Result payload for a successful logout.
 #[derive(Debug, Serialize)]
 pub struct LogoutOutput {
+    /// Path of the removed configuration.
     pub config_path: String,
+    /// Miniflux API-key ID that logout attempted to revoke.
     pub api_key_id: i64,
+    /// Whether Miniflux confirmed that the key was revoked.
     pub revoked: bool,
 }
 
+/// A projected entry optimized for text and AI consumption.
 #[derive(Debug, Serialize)]
 pub struct EntryOutput {
+    /// Miniflux entry ID.
     pub id: i64,
+    /// Miniflux feed ID.
     pub feed_id: i64,
+    /// Category ID from the embedded feed, when Miniflux supplies one.
     pub category_id: Option<i64>,
+    /// Entry title.
     pub title: String,
+    /// Entry author, when present.
     pub author: String,
+    /// Miniflux publication timestamp.
     pub published_at: String,
+    /// Original article URL.
     pub original_url: String,
+    /// Comments URL supplied by Miniflux.
     pub comments_url: String,
+    /// Miniflux entry status, typically `unread` or `read`.
     pub status: String,
+    /// Whether the entry is starred.
     pub starred: bool,
+    /// Miniflux reading-time estimate in minutes.
     pub reading_time: i64,
+    /// Feed title, or an empty string when Miniflux omits the feed.
     pub feed_title: String,
+    /// Normalized body text, truncated in list output.
     pub body_text: String,
+    /// Whether `body_text` was truncated.
     pub body_text_truncated: bool,
+    /// Whether body text is shorter than the configured browser threshold.
     pub needs_browser: bool,
+    /// Original entry HTML, included only when explicitly requested.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content_html: Option<String>,
 }
 
+/// Content fetched from an entry's original page.
 #[derive(Debug, Serialize)]
 pub struct FetchedContentOutput {
+    /// Miniflux entry ID.
     pub id: i64,
+    /// Original article URL.
     pub original_url: String,
+    /// Normalized fetched body text.
     pub body_text: String,
+    /// Always false; fetched content is not truncated.
     pub body_text_truncated: bool,
+    /// Whether body text is shorter than the configured browser threshold.
     pub needs_browser: bool,
+    /// Fetched reading-time estimate in minutes.
     pub reading_time: i64,
+    /// Fetched HTML, included only when explicitly requested.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fetched_content_html: Option<String>,
 }
 
+/// Pagination details for an entry list.
 #[derive(Debug, Serialize)]
 pub struct PaginationOutput {
+    /// Requested page size.
     pub limit: u64,
+    /// Requested starting offset.
     pub offset: u64,
+    /// Total matching entries reported by Miniflux.
     pub total: i64,
+    /// Whether another page is available.
     pub has_more: bool,
+    /// Offset to pass to the next list request.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub next_offset: Option<u64>,
 }
 
+/// Entry list data and its pagination envelope.
 #[derive(Debug, Serialize)]
 pub struct EntryListOutput {
+    /// Projected entries for the requested page.
     pub data: Vec<EntryOutput>,
+    /// Pagination information.
     pub pagination: PaginationOutput,
 }
 
+/// Result of a batch read/status or starred-state operation.
 #[derive(Debug, Serialize)]
 pub struct MarkOutput {
+    /// Entry IDs included in the request.
     pub ids: Vec<i64>,
+    /// New read status, for read and unread operations.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub status: Option<String>,
+    /// New starred state, for save and unsave operations.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub starred: Option<bool>,
 }
 
+/// A batch state-change operation against Miniflux entries.
 #[derive(Debug, Clone, Copy)]
 pub enum MarkOperation {
+    /// Mark entries as read.
     Read,
+    /// Mark entries as unread.
     Unread,
+    /// Mark entries as starred.
     Save,
+    /// Mark entries as unstarred.
     Unsave,
 }
 
 impl MarkOperation {
+    /// Extracts the matching operation and entry IDs from a CLI command.
+    ///
+    /// Returns `None` for commands that do not change state.
     pub fn from_command(command: &EntriesCommand) -> Option<(Self, Vec<i64>)> {
         match command {
             EntriesCommand::Read { entry_ids } => Some((MarkOperation::Read, entry_ids.clone())),
@@ -305,6 +393,7 @@ impl MarkOperation {
         }
     }
 
+    /// Builds the exact JSON body expected by Miniflux.
     pub fn request_body(&self, entry_ids: &[i64]) -> serde_json::Value {
         let mut body = serde_json::json!({ "entry_ids": entry_ids });
         match self {
@@ -316,6 +405,7 @@ impl MarkOperation {
         body
     }
 
+    /// Builds the stable CLI output for this operation.
     pub fn output(&self, entry_ids: &[i64]) -> MarkOutput {
         match self {
             Self::Read => MarkOutput {

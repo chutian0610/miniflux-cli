@@ -1,3 +1,5 @@
+//! Login and logout flows for local Miniflux API-key configuration.
+
 use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -7,21 +9,34 @@ use crate::cli::{CommandOutput, LoginOutput, LogoutOutput, SuccessEnvelope};
 use crate::config::{Config, StoredConfig};
 use crate::error::AppError;
 
+/// Input values for creating an API key and storing a local configuration.
 #[derive(Debug)]
 pub struct LoginOptions {
+    /// Miniflux server root URL; falls back to `MINIFLUX_BASE_URL`.
     pub base_url: Option<String>,
+    /// Miniflux username; omitted values prompt interactively.
     pub username: Option<String>,
+    /// Whether to read a one-line password from stdin.
     pub password_stdin: bool,
+    /// Optional API-key description.
     pub description: Option<String>,
+    /// Optional non-default local configuration path.
     pub config: Option<PathBuf>,
+    /// Whether an existing local configuration may be replaced.
     pub force: bool,
 }
 
+/// Input values for revoking and removing a local configuration.
 #[derive(Debug)]
 pub struct LogoutOptions {
+    /// Optional non-default local configuration path.
     pub config: Option<PathBuf>,
 }
 
+/// Creates a Miniflux API key and atomically stores it locally.
+///
+/// Existing configuration is rejected unless `options.force` is set. Force
+/// replacement does not revoke the previous key; use [`logout`] for that.
 pub fn login(options: LoginOptions) -> Result<CommandOutput, AppError> {
     let base_url = options.base_url.clone().or_else(|| {
         std::env::var("MINIFLUX_BASE_URL")
@@ -79,6 +94,10 @@ pub fn login(options: LoginOptions) -> Result<CommandOutput, AppError> {
     }))
 }
 
+/// Revokes the configured API key when possible and removes local state.
+///
+/// A missing remote API key is treated as already revoked; the local file is
+/// still removed.
 pub fn logout(options: LogoutOptions) -> Result<CommandOutput, AppError> {
     let stored = StoredConfig::read_opt(options.config.as_deref())?.ok_or_else(|| {
         AppError::Config("local config does not exist; run auth login first".to_string())

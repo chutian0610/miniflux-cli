@@ -5,6 +5,7 @@ edition = "2021"
 license = "MIT"
 description = "JSON-first Miniflux CLI for AI readers"
 readme = "README.md"
+documentation = "https://docs.rs/miniflux-cli"
 publish = true
 repository = "https://github.com/chutian0610/miniflux-cli.git"
 rust-version = "1.85"
@@ -30,3 +31,6 @@ tempfile = "3.22"
 [profile.dist]
 inherits = "release"
 lto = "thin"
+
+[package.metadata.docs.rs]
+all-features = true

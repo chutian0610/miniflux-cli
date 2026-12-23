@@ -1,3 +1,5 @@
+//! Runtime credentials, private local configuration, and URL normalization.
+
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -6,23 +8,33 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::AppError;
 
+/// The schema version accepted and written by this release.
 pub const CONFIG_VERSION: u8 = 1;
 
+/// Normalized in-memory credentials used for an authenticated request.
 #[derive(Debug, Clone)]
 pub struct Config {
+    /// Miniflux API base URL, including `/v1`.
     pub base_api_url: String,
+    /// API bearer-style token sent in the `X-Auth-Token` header.
     pub api_token: String,
 }
 
+/// Versioned API-key state persisted outside the process.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StoredConfig {
+    /// Local configuration schema version.
     pub version: u8,
+    /// Miniflux server root URL without `/v1`.
     pub base_url: String,
+    /// API token saved by login.
     pub api_token: String,
+    /// Miniflux API-key ID used for logout revocation.
     pub api_key_id: i64,
 }
 
 impl Config {
+    /// Loads credentials from environment overrides or optional local config.
     pub fn load(config_path: Option<&Path>) -> Result<Self, AppError> {
         let stored = StoredConfig::read_opt(config_path)?;
         let base_url = std::env::var("MINIFLUX_BASE_URL")
@@ -41,6 +53,7 @@ impl Config {
         Self::from_sources(&base_url, &api_token)
     }
 
+    /// Validates and normalizes credentials supplied directly by a caller.
     pub fn from_sources(base_url: &str, api_token: &str) -> Result<Self, AppError> {
         let base_api_url = normalize_base_url(base_url)?;
         if api_token.is_empty() {
@@ -61,6 +74,7 @@ impl Config {
 }
 
 impl StoredConfig {
+    /// Returns the explicit path or the platform-specific default path.
     pub fn config_path(config_path: Option<&Path>) -> Result<PathBuf, AppError> {
         config_path
             .map(Path::to_path_buf)
@@ -73,6 +87,7 @@ impl StoredConfig {
             })
     }
 
+    /// Reads local configuration, returning `None` when the file is absent.
     pub fn read_opt(config_path: Option<&Path>) -> Result<Option<Self>, AppError> {
         let path = Self::config_path(config_path)?;
         match fs::read(&path) {
@@ -85,6 +100,9 @@ impl StoredConfig {
         }
     }
 
+    /// Validates and atomically writes the configuration.
+    ///
+    /// On Unix, both the temporary file and destination are private.
     pub fn write(&self, config_path: Option<&Path>) -> Result<PathBuf, AppError> {
         self.validate()?;
         let path = Self::config_path(config_path)?;
@@ -107,6 +125,7 @@ impl StoredConfig {
         result.map(|()| path)
     }
 
+    /// Removes local configuration and returns its former path.
     pub fn remove(config_path: Option<&Path>) -> Result<PathBuf, AppError> {
         let path = Self::config_path(config_path)?;
         fs::remove_file(&path).map_err(|error| {
@@ -212,6 +231,9 @@ impl StoredConfig {
     }
 }
 
+/// Parses and validates a Miniflux server root URL.
+///
+/// Unlike [`normalize_base_url`], this does not append `/v1`.
 pub fn normalize_root_url(raw: &str) -> Result<reqwest::Url, AppError> {
     let parsed = reqwest::Url::parse(raw)
         .map_err(|error| AppError::Config(format!("MINIFLUX_BASE_URL is invalid: {error}")))?;
@@ -233,6 +255,7 @@ pub fn normalize_root_url(raw: &str) -> Result<reqwest::Url, AppError> {
     Ok(parsed)
 }
 
+/// Normalizes a Miniflux server root URL and appends the `/v1` API prefix.
 pub fn normalize_base_url(raw: &str) -> Result<String, AppError> {
     let mut normalized = normalize_root_url(raw)?;
     let path = normalized.path().to_string();
