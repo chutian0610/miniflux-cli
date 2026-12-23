@@ -91,6 +91,33 @@ impl Client {
         Self::decode_response(response)
     }
 
+    /// Verifies an existing token against Miniflux's authenticated `/me` endpoint.
+    pub fn verify_api_token(base_api_url: &str, api_token: &str) -> Result<(), AppError> {
+        let api_token =
+            reqwest::header::HeaderValue::try_from(api_token.to_string()).map_err(|_| {
+                AppError::InvalidInput {
+                    message: "API key contains invalid HTTP header characters".to_string(),
+                    status: None,
+                }
+            })?;
+        let http = reqwest::blocking::Client::builder()
+            .timeout(Duration::from_secs(30))
+            .build()
+            .map_err(|error| AppError::Internal(error.to_string()))?;
+        let response = http
+            .get(format!("{base_api_url}/me"))
+            .header("X-Auth-Token", api_token)
+            .send()?;
+        let status = response.status();
+        if !status.is_success() {
+            return Err(AppError::from_status(status.as_u16()));
+        }
+        response
+            .json::<serde_json::Value>()
+            .map(|_| ())
+            .map_err(|error| AppError::Internal(error.to_string()))
+    }
+
     /// Sends an authenticated PUT request with a JSON body.
     pub fn put_json<B>(&self, path: &str, body: &B) -> Result<(), AppError>
     where

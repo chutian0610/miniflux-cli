@@ -33,6 +33,9 @@ pub struct Cli {
 #[derive(Debug, Subcommand)]
 pub enum Command {
     /// Authenticate this machine and manage its local API-key config.
+    #[command(
+        after_help = "Run `miniflux-cli auth login --help` for --base-url and credential options."
+    )]
     Auth {
         /// Authentication subcommand.
         #[command(subcommand)]
@@ -66,6 +69,9 @@ pub enum AuthCommand {
         /// Read the password from one line of stdin instead of a hidden prompt.
         #[arg(long)]
         password_stdin: bool,
+        /// Import an existing API key read from one line of stdin.
+        #[arg(long)]
+        api_key_stdin: bool,
         /// API-key description; defaults to miniflux-cli plus a Unix timestamp.
         #[arg(long, value_name = "TEXT")]
         description: Option<String>,
@@ -251,6 +257,8 @@ pub struct LoginOutput {
     pub api_key_id: i64,
     /// Description stored with the API key.
     pub description: String,
+    /// Whether login imported an existing key rather than creating one.
+    pub imported: bool,
     /// Miniflux-provided creation timestamp.
     pub created_at: String,
 }
@@ -261,6 +269,8 @@ pub struct LogoutOutput {
     /// Path of the removed configuration.
     pub config_path: String,
     /// Miniflux API-key ID that logout attempted to revoke.
+    ///
+    /// The value is `0` when the imported key's remote ID is unknown.
     pub api_key_id: i64,
     /// Whether Miniflux confirmed that the key was revoked.
     pub revoked: bool,

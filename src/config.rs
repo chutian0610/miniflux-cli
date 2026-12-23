@@ -30,6 +30,8 @@ pub struct StoredConfig {
     /// API token saved by login.
     pub api_token: String,
     /// Miniflux API-key ID used for logout revocation.
+    ///
+    /// `0` means an imported key whose remote ID is unknown.
     pub api_key_id: i64,
 }
 
@@ -167,9 +169,9 @@ impl StoredConfig {
                 "local config API token contains invalid HTTP header characters".to_string(),
             ));
         }
-        if self.api_key_id <= 0 {
+        if self.api_key_id < 0 {
             return Err(AppError::Config(
-                "local config API key ID must be positive".to_string(),
+                "local config API key ID must not be negative".to_string(),
             ));
         }
         Ok(())

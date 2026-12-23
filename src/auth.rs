@@ -18,6 +18,8 @@ pub struct LoginOptions {
     pub username: Option<String>,
     /// Whether to read a one-line password from stdin.
     pub password_stdin: bool,
+    /// Whether to import an existing API key from stdin.
+    pub api_key_stdin: bool,
     /// Optional API-key description.
     pub description: Option<String>,
     /// Optional non-default local configuration path.
@@ -44,20 +46,6 @@ pub fn login(options: LoginOptions) -> Result<CommandOutput, AppError> {
             .filter(|base_url| !base_url.is_empty())
     });
     let base_api_url = normalize_root_api_url(base_url.as_deref())?;
-    let username = match options.username.as_deref() {
-        Some(username) => require_text("username", username)?,
-        None => prompt_username()?,
-    };
-    let password = if options.password_stdin {
-        read_password_from_stdin()?
-    } else {
-        prompt_password()?
-    };
-    let description = match options.description.as_deref() {
-        Some(description) => require_text("description", description)?,
-        None => default_description(),
-    };
-
     let config_path = StoredConfig::config_path(options.config.as_deref())?;
     if config_path.exists() && !options.force {
         return Err(AppError::InvalidInput {
@@ -68,28 +56,65 @@ pub fn login(options: LoginOptions) -> Result<CommandOutput, AppError> {
             status: None,
         });
     }
-
-    let api_key = Client::create_api_key(&base_api_url, &username, &password, &description)?;
-    if api_key.id <= 0 || api_key.token.is_empty() {
-        return Err(AppError::Internal(
-            "Miniflux returned an incomplete API-key response".to_string(),
-        ));
+    if options.api_key_stdin
+        && (options.username.is_some() || options.password_stdin || options.description.is_some())
+    {
+        return Err(AppError::InvalidInput {
+            message:
+                "--api-key-stdin cannot be combined with username, password, or description options"
+                    .to_string(),
+            status: None,
+        });
     }
 
+    let (api_token, created_api_key) = if options.api_key_stdin {
+        let api_token = read_api_key_from_stdin()?;
+        Client::verify_api_token(&base_api_url, &api_token)?;
+        (api_token, None)
+    } else {
+        let username = match options.username.as_deref() {
+            Some(username) => require_text("username", username)?,
+            None => prompt_username()?,
+        };
+        let password = if options.password_stdin {
+            read_password_from_stdin()?
+        } else {
+            prompt_password()?
+        };
+        let description = match options.description.as_deref() {
+            Some(description) => require_text("description", description)?,
+            None => default_description(),
+        };
+
+        let api_key = Client::create_api_key(&base_api_url, &username, &password, &description)?;
+        if api_key.id <= 0 || api_key.token.is_empty() {
+            return Err(AppError::Internal(
+                "Miniflux returned an incomplete API-key response".to_string(),
+            ));
+        }
+        (api_key.token.clone(), Some(api_key))
+    };
+
+    let created = created_api_key.as_ref();
     let stored = StoredConfig {
         version: crate::config::CONFIG_VERSION,
         base_url: normalize_root_url_for_storage(base_url.as_deref())?,
-        api_token: api_key.token,
-        api_key_id: api_key.id,
+        api_token,
+        api_key_id: created.map(|api_key| api_key.id).unwrap_or_default(),
     };
     let saved_path = stored.write(options.config.as_deref())?;
 
     Ok(CommandOutput::Login(SuccessEnvelope {
         data: LoginOutput {
             config_path: saved_path.display().to_string(),
-            api_key_id: api_key.id,
-            description: api_key.description,
-            created_at: api_key.created_at,
+            api_key_id: created.map(|api_key| api_key.id).unwrap_or_default(),
+            description: created
+                .map(|api_key| api_key.description.clone())
+                .unwrap_or_default(),
+            created_at: created
+                .map(|api_key| api_key.created_at.clone())
+                .unwrap_or_default(),
+            imported: options.api_key_stdin,
         },
     }))
 }
@@ -97,17 +122,22 @@ pub fn login(options: LoginOptions) -> Result<CommandOutput, AppError> {
 /// Revokes the configured API key when possible and removes local state.
 ///
 /// A missing remote API key is treated as already revoked; the local file is
-/// still removed.
+/// still removed. An imported key has no known remote ID, so logout only
+/// removes local state.
 pub fn logout(options: LogoutOptions) -> Result<CommandOutput, AppError> {
     let stored = StoredConfig::read_opt(options.config.as_deref())?.ok_or_else(|| {
         AppError::Config("local config does not exist; run auth login first".to_string())
     })?;
     let config = Config::from_sources(&stored.base_url, &stored.api_token)?;
-    let client = Client::new(&config)?;
-    let revoked = match client.delete_api_key(stored.api_key_id) {
-        Ok(()) => true,
-        Err(AppError::NotFound { .. }) => false,
-        Err(error) => return Err(error),
+    let revoked = if stored.api_key_id > 0 {
+        let client = Client::new(&config)?;
+        match client.delete_api_key(stored.api_key_id) {
+            Ok(()) => true,
+            Err(AppError::NotFound { .. }) => false,
+            Err(error) => return Err(error),
+        }
+    } else {
+        false
     };
     let removed_path = StoredConfig::remove(options.config.as_deref())?;
 
@@ -186,6 +216,19 @@ fn read_password_from_stdin() -> Result<String, AppError> {
         })?;
     let password = password.trim_end_matches(['\r', '\n']);
     require_text("password", password)
+}
+
+fn read_api_key_from_stdin() -> Result<String, AppError> {
+    let mut api_key = String::new();
+    io::stdin()
+        .lock()
+        .read_line(&mut api_key)
+        .map_err(|error| AppError::InvalidInput {
+            message: format!("cannot read API key from stdin: {error}"),
+            status: None,
+        })?;
+    let api_key = api_key.trim();
+    require_text("api key", api_key)
 }
 
 fn default_description() -> String {

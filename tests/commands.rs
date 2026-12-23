@@ -499,7 +499,8 @@ fn auth_login_uses_basic_auth_and_saves_a_private_config() {
                 "config_path": config_path.display().to_string(),
                 "api_key_id": 7,
                 "description": "CLI key",
-                "created_at": "2026-12-23T10:00:00Z"
+                "created_at": "2026-12-23T10:00:00Z",
+                "imported": false
             }
         })
     );
@@ -534,6 +535,109 @@ fn auth_login_uses_basic_auth_and_saves_a_private_config() {
         let mode = config_path.metadata().unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o600);
     }
+}
+
+#[test]
+fn auth_login_imports_existing_api_key_and_verifies_it() {
+    let directory = tempfile::tempdir().unwrap();
+    let config_path = directory.path().join("config.json");
+    let server = MockServer::start(vec![MockResponse::json(
+        200,
+        json!({"id": 1, "username": "alice"}),
+    )]);
+    let arguments = [
+        "auth",
+        "login",
+        "--base-url",
+        &server.base_url,
+        "--api-key-stdin",
+        "--config",
+        config_path.to_str().unwrap(),
+    ];
+    let output = run_with_stdin(&arguments, Some(format!("{TEST_API_TOKEN}\n").as_str()));
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let value: Value = serde_json::from_str(&stdout).expect("valid JSON stdout");
+
+    assert_eq!(output.status.code(), Some(0), "stdout={stdout}");
+    assert_eq!(
+        value,
+        json!({
+            "data": {
+                "config_path": config_path.display().to_string(),
+                "api_key_id": 0,
+                "description": "",
+                "created_at": "",
+                "imported": true
+            }
+        })
+    );
+    assert!(!stdout.contains(TEST_API_TOKEN));
+
+    let request = server.request(0);
+    assert_eq!(request.method, "GET");
+    assert_eq!(request.path, "/v1/me");
+    assert_eq!(request.auth_token.as_deref(), Some(TEST_API_TOKEN));
+    assert_eq!(request.authorization, None);
+
+    let stored: Value =
+        serde_json::from_str(&std::fs::read_to_string(&config_path).unwrap()).unwrap();
+    assert_eq!(stored["version"], 1);
+    assert_eq!(stored["api_key_id"], 0);
+    assert_eq!(stored["api_token"], TEST_API_TOKEN);
+    assert!(stored["base_url"]
+        .as_str()
+        .unwrap()
+        .starts_with(&server.base_url));
+}
+
+#[test]
+fn auth_login_rejects_import_combinations_and_invalid_keys() {
+    let directory = tempfile::tempdir().unwrap();
+    let config_path = directory.path().join("config.json");
+    let server = MockServer::start(vec![MockResponse::json(401, json!({}))]);
+    let arguments = [
+        "auth",
+        "login",
+        "--base-url",
+        &server.base_url,
+        "--username",
+        "alice",
+        "--api-key-stdin",
+        "--config",
+        config_path.to_str().unwrap(),
+    ];
+    let output = run_with_stdin(&arguments, Some(TEST_API_TOKEN));
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let value: Value = serde_json::from_str(&stdout).unwrap();
+
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(value["error"]["kind"], "invalid_input");
+    assert!(value["error"]["message"]
+        .as_str()
+        .unwrap()
+        .contains("cannot be combined"));
+    assert!(!stdout.contains(TEST_API_TOKEN));
+    assert!(!config_path.exists());
+    assert_eq!(server.request_count(), 0);
+
+    let arguments = [
+        "auth",
+        "login",
+        "--base-url",
+        &server.base_url,
+        "--api-key-stdin",
+        "--config",
+        config_path.to_str().unwrap(),
+    ];
+    let output = run_with_stdin(&arguments, Some(TEST_API_TOKEN));
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let value: Value = serde_json::from_str(&stdout).unwrap();
+
+    assert_eq!(output.status.code(), Some(3));
+    assert_eq!(value["error"]["kind"], "auth");
+    assert_eq!(value["error"]["status"], 401);
+    assert!(!stdout.contains(TEST_API_TOKEN));
+    assert!(!config_path.exists());
 }
 
 #[test]
@@ -665,6 +769,41 @@ fn auth_logout_succeeds_when_the_remote_key_is_already_revoked() {
 
     assert_eq!(output.status.code(), Some(0));
     assert_eq!(value["data"]["revoked"], false);
+    assert!(!config_path.exists());
+}
+
+#[test]
+fn auth_logout_removes_imported_key_without_remote_request() {
+    let directory = tempfile::tempdir().unwrap();
+    let config_path = directory.path().join("config.json");
+    let server = MockServer::start(Vec::new());
+    StoredConfig {
+        version: 1,
+        base_url: server.base_url.clone(),
+        api_token: TEST_SAVED_API_TOKEN.to_string(),
+        api_key_id: 0,
+    }
+    .write(Some(&config_path))
+    .unwrap();
+    let output = run_with_stdin(
+        &["auth", "logout", "--config", config_path.to_str().unwrap()],
+        None,
+    );
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let value: Value = serde_json::from_str(&stdout).unwrap();
+
+    assert_eq!(output.status.code(), Some(0), "stdout={stdout}");
+    assert_eq!(
+        value,
+        json!({
+            "data": {
+                "config_path": config_path.display().to_string(),
+                "api_key_id": 0,
+                "revoked": false
+            }
+        })
+    );
+    assert_eq!(server.request_count(), 0);
     assert!(!config_path.exists());
 }
 

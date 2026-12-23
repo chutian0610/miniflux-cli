@@ -83,6 +83,10 @@ impl MockServer {
             .cloned()
             .expect("mock request")
     }
+
+    pub fn request_count(&self) -> usize {
+        self.requests.lock().unwrap().len()
+    }
 }
 
 impl Drop for MockServer {
