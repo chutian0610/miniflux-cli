@@ -5,10 +5,18 @@ use serde::Serialize;
 #[command(
     name = "miniflux-cli",
     version,
-    about = "JSON-first Miniflux reader CLI"
+    about = "Read and manage Miniflux entries through a JSON contract",
+    long_about = "A JSON-first Miniflux CLI for AI readers.\n\nSuccessful commands write one JSON document to stdout. Failed commands write a stable JSON error to stdout and a human diagnostic to stderr. Reading an Entry never changes Read Status.",
+    after_help = "Configuration is read only from MINIFLUX_BASE_URL and MINIFLUX_API_TOKEN."
 )]
 pub struct Cli {
-    #[arg(long, default_value_t = 120)]
+    /// Minimum Body Text length in Unicode scalar values before browser fallback is suggested.
+    #[arg(
+        long,
+        default_value_t = 120,
+        value_name = "N",
+        help = "Needs Browser threshold in Unicode scalar values"
+    )]
     pub needs_browser_threshold: u32,
 
     #[command(subcommand)]
@@ -17,10 +25,12 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
+    /// Work with Miniflux categories.
     Categories {
         #[command(subcommand)]
         command: CategoriesCommand,
     },
+    /// Read Entries or change their explicit state.
     Entries {
         #[command(subcommand)]
         command: EntriesCommand,
@@ -29,6 +39,7 @@ pub enum Command {
 
 #[derive(Debug, Subcommand)]
 pub enum CategoriesCommand {
+    /// List categories with feed and unread counts.
     List,
 }
 
@@ -40,42 +51,69 @@ pub enum EntryStatusFilter {
 
 #[derive(Debug, Subcommand)]
 pub enum EntriesCommand {
+    /// List Entries ordered by newest published date.
     List {
-        #[arg(long)]
+        /// Restrict results to one category.
+        #[arg(long, value_name = "ID")]
         category_id: Option<i64>,
-        #[arg(long)]
+        /// Restrict results to one feed.
+        #[arg(long, value_name = "ID")]
         feed_id: Option<i64>,
-        #[arg(long)]
+        /// Use Miniflux full-text search syntax.
+        #[arg(long, value_name = "TEXT")]
         search: Option<String>,
-        #[arg(long, value_enum, default_value_t = EntryStatusFilter::Unread)]
+        /// Filter by Read Status; the default only returns unread Entries.
+        #[arg(
+            long,
+            value_enum,
+            default_value_t = EntryStatusFilter::Unread,
+            value_name = "STATUS"
+        )]
         status: EntryStatusFilter,
+        /// Return only starred Entries; omit this flag to include both starred states.
         #[arg(long)]
         starred: bool,
-        #[arg(long, default_value_t = 20)]
+        /// Maximum number of Entries to return.
+        #[arg(long, default_value_t = 20, value_name = "N")]
         limit: u64,
-        #[arg(long, default_value_t = 0)]
+        /// Number of Entries to skip.
+        #[arg(long, default_value_t = 0, value_name = "N")]
         offset: u64,
     },
+    /// Fetch one Entry without changing its Read Status.
     Get {
+        /// Miniflux Entry ID.
         entry_id: i64,
+        /// Include Entry Content as HTML; omit it to keep output token-efficient.
         #[arg(long)]
         include_html: bool,
     },
+    /// Fetch content from the original page without saving it to the Entry.
     FetchContent {
+        /// Miniflux Entry ID.
         entry_id: i64,
+        /// Include fetched content as HTML; omit it to keep output token-efficient.
         #[arg(long)]
         include_html: bool,
     },
+    /// Mark one or more Entries as read in one batch request.
     Read {
+        /// One or more Miniflux Entry IDs.
         entry_ids: Vec<i64>,
     },
+    /// Mark one or more Entries as unread in one batch request.
     Unread {
+        /// One or more Miniflux Entry IDs.
         entry_ids: Vec<i64>,
     },
+    /// Star one or more Entries in one batch request.
     Save {
+        /// One or more Miniflux Entry IDs.
         entry_ids: Vec<i64>,
     },
+    /// Unstar one or more Entries in one batch request.
     Unsave {
+        /// One or more Miniflux Entry IDs.
         entry_ids: Vec<i64>,
     },
 }
