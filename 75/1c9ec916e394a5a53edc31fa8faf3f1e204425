@@ -1,0 +1,62 @@
+docs/agents/integration.md
+  s_66b5ce5dc5d93a::t_30994d0dc4735c 1-17
+src/cli.rs
+  s_66b5ce5dc5d93a::t_0d4d200f0a2200 88-109,114-117
+  s_66b5ce5dc5d93a::t_add61a3cf72ccf 110-113
+tests/commands.rs
+  s_66b5ce5dc5d93a::t_eaf9251e11d10c 40-46,48-51,310-363,365-401,403-420
+  s_66b5ce5dc5d93a::t_df736f6a3231ca 212-214
+  s_66b5ce5dc5d93a::t_3a3802c0dde5fa 59-61,85-87,125-127,136-138,153-155,175-177
+  s_66b5ce5dc5d93a::t_4e0d9402056baa 364
+  s_66b5ce5dc5d93a::t_3943e58f4723d8 47
+src/lib.rs
+  s_66b5ce5dc5d93a::t_0d4d200f0a2200 11-12,23,28-30,50,62-63,66,72,74,88,90
+  s_66b5ce5dc5d93a::t_3b7d759ac3def0 67
+  s_66b5ce5dc5d93a::t_df736f6a3231ca 73
+  s_66b5ce5dc5d93a::t_add61a3cf72ccf 55
+tests/real_api.rs
+  s_66b5ce5dc5d93a::t_30994d0dc4735c 1-13,15-16,20-48,54-75,83-99,102-108,113-126,131-133,142-147
+  s_66b5ce5dc5d93a::t_4e0d9402056baa 14,49-53,76-82,109,111-112,127-130,134,136-137
+  s_66b5ce5dc5d93a::t_3943e58f4723d8 17-19,100-101
+  s_66b5ce5dc5d93a::t_f460fef91809d6 110,135,138-141
+README.md
+  s_66b5ce5dc5d93a::t_30994d0dc4735c 49
+src/main.rs
+  s_66b5ce5dc5d93a::t_c6eae8bceca736 51-52
+  s_66b5ce5dc5d93a::t_0d4d200f0a2200 46-50
+.github/workflows/ci.yml
+  s_66b5ce5dc5d93a::t_30994d0dc4735c 16
+AGENTS.md
+  s_66b5ce5dc5d93a::t_30994d0dc4735c 16-23
+scripts/check
+  s_66b5ce5dc5d93a::t_30994d0dc4735c 1-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "751c9ec916e394a5a53edc31fa8faf3f1e204425",
+  "prompts": {},
+  "sessions": {
+    "s_66b5ce5dc5d93a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29da6-34a4-7652-9a8c-24d68d00474d",
+        "model": "zcode/GLM-5.3-Flash"
+      },
+      "human_author": "chumin.ct <chumin.ct@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0d4d200f0a2200": 16,
+    "t_30994d0dc4735c": 16,
+    "t_3943e58f4723d8": 16,
+    "t_3a3802c0dde5fa": 16,
+    "t_3b7d759ac3def0": 16,
+    "t_4e0d9402056baa": 16,
+    "t_add61a3cf72ccf": 16,
+    "t_c6eae8bceca736": 16,
+    "t_df736f6a3231ca": 16,
+    "t_eaf9251e11d10c": 16,
+    "t_f460fef91809d6": 16
+  }
+}
